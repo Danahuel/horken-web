@@ -204,18 +204,11 @@ class Controller:
                     buses += [mb, tb]
                     sim = simulator.SimulatedMachine(mb, args.escenario)
                     sim.start()
-                    uds = []
-                    for u in sc.get("uds", []):
-                        ub = can.Bus(interface="virtual", channel="est")
-                        buses.append(ub)
-                        e = simulator.SimulatedUdsEcu(ub, u["addr"], u["dtcs"], u["dids"])
-                        e.start()
-                        uds.append(e)
+                    diag = simulator.start_diagnostic_ecus(sc, "est")
                     try:
                         self.last_result = cli.run(tb, cfg, args, sim=sim, stop=self.stop_ev, hooks=self.hooks)
                     finally:
-                        for e in uds:
-                            e.stop()
+                        simulator.stop_diagnostic_ecus(diag)
                         sim.stop()
                 elif mode == "reproducir":
                     from ..recorder import replay

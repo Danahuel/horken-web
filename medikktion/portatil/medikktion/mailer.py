@@ -1,13 +1,40 @@
-"""Envío del informe por email (Gmail SMTP, gratis, sin plan de pago de Firebase).
+"""Envío del informe por email (SMTP, gratis, sin plan de pago de Firebase).
 
-En Gmail: Cuenta de Google → Seguridad → Verificación en 2 pasos → Contraseñas
-de aplicación → crear una para "Medikktion" y ponerla en config.json.
+Por defecto, el correo de tu dominio en Hostinger:
+    host smtp.hostinger.com · puerto 465 (SSL) · usuario = la dirección completa ·
+    contraseña = la del buzón (hPanel → Correos → Cuentas de correo).
+También vale Gmail (smtp.gmail.com, 587, contraseña de aplicación) u otro servidor.
 """
 from __future__ import annotations
 
 import smtplib
 from email.message import EmailMessage
 from pathlib import Path
+
+
+PROVIDERS = {
+    "hostinger": {"host": "smtp.hostinger.com", "port": 465},
+    "gmail": {"host": "smtp.gmail.com", "port": 587},
+}
+
+
+def guess_provider(email: str) -> dict:
+    """Gmail si la dirección es de Gmail; si no, se supone el correo del dominio en Hostinger."""
+    dom = (email or "").rsplit("@", 1)[-1].lower()
+    return PROVIDERS["gmail"] if dom in ("gmail.com", "googlemail.com") else PROVIDERS["hostinger"]
+
+
+def connect(smtp: dict, timeout: int = 30) -> smtplib.SMTP:
+    """Abre la conexión y entra. Puerto 465 → SSL directo (Hostinger); otro → STARTTLS (587, Gmail)."""
+    host = smtp.get("host") or PROVIDERS["hostinger"]["host"]
+    port = int(smtp.get("port") or (465 if "hostinger" in host else 587))
+    if port == 465:
+        s = smtplib.SMTP_SSL(host, port, timeout=timeout)
+    else:
+        s = smtplib.SMTP(host, port, timeout=timeout)
+        s.starttls()
+    s.login(smtp["user"], smtp["password"])
+    return s
 
 
 def send_report(smtp: dict, recipients: list[str], snapshot: dict, pdf_path: Path) -> None:
@@ -32,7 +59,5 @@ def send_report(smtp: dict, recipients: list[str], snapshot: dict, pdf_path: Pat
     msg.set_content("\n".join(lines))
     msg.add_attachment(Path(pdf_path).read_bytes(), maintype="application", subtype="pdf",
                        filename=Path(pdf_path).name)
-    with smtplib.SMTP(smtp.get("host", "smtp.gmail.com"), int(smtp.get("port", 587)), timeout=30) as s_:
-        s_.starttls()
-        s_.login(smtp["user"], smtp["password"])
+    with connect(smtp) as s_:
         s_.send_message(msg)

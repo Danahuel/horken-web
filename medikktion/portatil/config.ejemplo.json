@@ -12,10 +12,10 @@
   "retencion_grabaciones_dias": 90,
   "max_mb_grabaciones": 2000,
   "smtp": {
-    "host": "smtp.gmail.com",
-    "port": 587,
-    "user": "tu_correo@gmail.com",
-    "password": "CONTRASEÑA_DE_APLICACION_DE_GOOGLE",
-    "from": "Medikktion Diagnóstico <tu_correo@gmail.com>"
+    "host": "smtp.hostinger.com",
+    "port": 465,
+    "user": "info@tudominio.com",
+    "password": "CONTRASEÑA_DEL_BUZÓN_DE_HOSTINGER",
+    "from": "Medikktion Diagnóstico <info@tudominio.com>"
   }
 }

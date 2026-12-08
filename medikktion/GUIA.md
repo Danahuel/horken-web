@@ -4,7 +4,7 @@ Sigue los pasos en orden. Cuando estés delante del ordenador, abre esta guía y
 te acompaño en cada uno. Si algo sale distinto a lo que pone aquí, mándame una foto de la pantalla.
 
 **Tiempo total aproximado:** 45–60 minutos la primera vez.
-**Necesitas:** el portátil Windows, tu móvil Android, tu cuenta de Gmail y conexión a internet.
+**Necesitas:** el portátil Windows, tu móvil Android, tu correo de Hostinger (p. ej. `info@tudominio.com`) y conexión a internet.
 
 ---
 
@@ -63,13 +63,18 @@ los valores en vivo siguen actualizándose mientras la lectura esté abierta. La
 
 El resto (base de datos, usuarios, reglas de seguridad, registrar la app) lo hace el asistente en el paso 6.
 
-## Paso 5 · Contraseña de aplicación de Gmail (5 min)
+## Paso 5 · Correo de Hostinger (5 min)
 
-Sirve para que el portátil pueda enviar los informes desde tu Gmail.
+Sirve para que el portátil envíe los informes (y el email de bienvenida con la contraseña de la app)
+desde tu correo de Hostinger.
 
-1. https://myaccount.google.com/security → activa la **Verificación en dos pasos** si no la tienes.
-2. https://myaccount.google.com/apppasswords → nombre: `Medikktion` → **Crear**.
-3. Te da 16 letras (tipo `abcd efgh ijkl mnop`). Déjalas en pantalla: las pegas en el paso 6.
+1. Entra en **hPanel** (hpanel.hostinger.com) → **Correos** → **Cuentas de correo**.
+2. Si aún no tienes buzón, **Crear cuenta de correo** (por ejemplo `info@tudominio.com`) y ponle una contraseña.
+   Si ya lo tienes y no recuerdas la contraseña, pulsa los tres puntos → **Cambiar contraseña**.
+3. Apunta en un papel la dirección y la contraseña: las escribes en el paso 6. **No las mandes por chat ni por WhatsApp.**
+
+Datos del servidor (el asistente ya los pone solo): `smtp.hostinger.com`, puerto **465** (SSL).
+Si en hPanel te sale otro servidor (algunos planes usan `smtp.titan.email`, puerto 465), escribe ese cuando lo pregunte.
 
 ## Paso 6 · Asistente de configuración (5 min)
 
@@ -79,9 +84,10 @@ Doble clic en `diagnostico.bat` → opción **6 (Configurar)**. Te irá pregunta
 |---|---|
 | Ruta del archivo de clave | Arrastra el `.json` del paso 4 a la ventana y pulsa Enter |
 | Tu nombre | Como quieras que salga en los informes |
-| Tu email | Tu Gmail |
+| Tu email | Tu correo de Hostinger (`info@tudominio.com`) |
 | Email y nombre de tu mecánico | Los suyos |
-| Contraseña de aplicación | Las 16 letras del paso 5 (no se ven al pegar, es normal) |
+| Servidor y puerto | Pulsa Enter: ya viene `smtp.hostinger.com` y `465` |
+| Contraseña | La del buzón del paso 5 (no se ve al escribir, es normal) |
 | Tarifa €/h | Lo que cobra tu taller por hora (mínimo 75 en España, 120 en Alemania; por defecto 75) |
 
 Al terminar verás una lista con `[ OK ]`. Lo que salga con `[ !! ]` lo explica abajo: son 1 o 2 clics en la
@@ -196,7 +202,7 @@ Se cambia en `config.json` (`retencion_dias`, `max_mb_local`).
 | Síntoma | Qué hacer |
 |---|---|
 | "py no se reconoce" | Python no está instalado o no marcaste *Add to PATH* (paso 2) |
-| `[FALLO] Gmail` | La contraseña de aplicación está mal copiada o falta la verificación en dos pasos |
+| `[FALLO] Correo` | Contraseña del buzón mal escrita, o el servidor no es el de tu plan (mira hPanel → Correos → *Configurar dispositivos*) |
 | La app dice "código no válido" | Copia la línea `MDK1:` entera, sin espacios al principio |
 | La app no muestra nada | Mira que el portátil diga "Firestore (los móviles lo ven ya)" al empezar |
 | "La DLL no es de 64 bits" | Instala Python de 32 bits (paso 2) y vuelve a ejecutar `instalar_windows.bat` |

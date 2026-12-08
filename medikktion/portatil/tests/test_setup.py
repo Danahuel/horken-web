@@ -19,3 +19,16 @@ def test_rules_contain_emails():
     r = setup_wizard.build_rules(["a@gmail.com", "b@gmail.com"])
     assert "'a@gmail.com'" in r and "'b@gmail.com'" in r and "TU_CORREO" not in r
     assert r.count("rules_version") == 1 and "match /sessions/{id}" in r
+
+
+def test_smtp_hostinger_ssl_and_gmail_starttls():
+    from unittest import mock
+
+    from medikktion import mailer
+    assert mailer.guess_provider("info@midominio.es") == {"host": "smtp.hostinger.com", "port": 465}
+    assert mailer.guess_provider("x@gmail.com")["port"] == 587
+    with mock.patch("smtplib.SMTP_SSL") as ssl, mock.patch("smtplib.SMTP") as plain:
+        mailer.connect({"host": "smtp.hostinger.com", "port": 465, "user": "a@b.es", "password": "x"})
+        assert ssl.called and not plain.called
+        mailer.connect({"host": "smtp.gmail.com", "port": 587, "user": "a@gmail.com", "password": "x"})
+        assert plain.return_value.starttls.called

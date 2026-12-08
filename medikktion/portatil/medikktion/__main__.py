@@ -328,7 +328,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="medikktion", description="Diagnóstico J1939 de maquinaria pesada")
     sub = ap.add_subparsers(dest="cmd", required=True)
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--config", help="config.json (Firebase, Gmail, destinatarios)")
+    common.add_argument("--config", help="config.json (Firebase, correo, destinatarios)")
     common.add_argument("--clase", default="generica", help="clase de máquina: " + ", ".join(collector.analysis.MACHINE_CLASSES))
     common.add_argument("--segundos", type=float, default=0, help="duración (0 = hasta Ctrl+C)")
     common.add_argument("--intervalo", type=float, default=2.0, help="segundos entre envíos a la app")
@@ -375,7 +375,7 @@ def main(argv=None):
     sp = sub.add_parser("subir-pendientes", help="sube las sesiones guardadas sin conexión")
     sp.add_argument("--carpeta", default="sesiones")
     sp.add_argument("--config")
-    sub.add_parser("configurar", help="asistente de puesta en marcha (Firebase, Gmail, cuentas)")
+    sub.add_parser("configurar", help="asistente de puesta en marcha (Firebase, correo, cuentas)")
     sub.add_parser("comprobar", help="comprueba que todo funciona")
     ca = sub.add_parser("codigo-app", help="genera el código de la app desde google-services.json")
     ca.add_argument("archivo")
@@ -476,17 +476,11 @@ def main(argv=None):
         tool_bus = can.Bus(interface="virtual", channel="medikktion")
         sim = simulator.SimulatedMachine(machine_bus, args.escenario)
         sim.start()
-        uds_ecus = []
-        for u in sc.get("uds", []):
-            ub = can.Bus(interface="virtual", channel="medikktion")
-            uds_ecus.append((simulator.SimulatedUdsEcu(ub, u["addr"], u["dtcs"], u["dids"]), ub))
-            uds_ecus[-1][0].start()
+        diag = simulator.start_diagnostic_ecus(sc, "medikktion")
         try:
             run(tool_bus, cfg, args, sim)
         finally:
-            for e, ub in uds_ecus:
-                e.stop()
-                ub.shutdown()
+            simulator.stop_diagnostic_ecus(diag)
             sim.stop()
             machine_bus.shutdown()
             tool_bus.shutdown()

@@ -313,8 +313,10 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
         rows, row = [], []
         for v in live.values():
             val, unit = (v["value"] / 100, "bar") if v["unit"] == "kPa" else (v["value"], v["unit"])
-            row.append(Paragraph(f"<font color='#8B9099'>{_t(v['label'])}</font><br/>"
-                                 f"<font name='{F_MED}' size='9.5'>{_n(val, 2)} {unit}</font>", S_SMALL))
+            shown = v.get("text") or f"{_n(val, 2)} {unit}"
+            mark = " ·  aprendida" if v.get("learned") else ""
+            row.append(Paragraph(f"<font color='#8B9099'>{_t(v['label'])}{_t(mark)}</font><br/>"
+                                 f"<font name='{F_MED}' size='9.5'>{shown}</font>", S_SMALL))
             if len(row) == 4:
                 rows.append(row)
                 row = []

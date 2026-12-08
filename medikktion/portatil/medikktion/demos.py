@@ -56,12 +56,7 @@ def _structure(scenario: str, seconds: float = 4.0) -> dict:
     mbus, tbus = can.Bus(interface="virtual", channel=ch), can.Bus(interface="virtual", channel=ch)
     sc = simulator.SCENARIOS[scenario]
     sim = simulator.SimulatedMachine(mbus, scenario)
-    uds_ecus = []
-    for u in sc.get("uds", []):
-        ub = can.Bus(interface="virtual", channel=ch)
-        e = simulator.SimulatedUdsEcu(ub, u["addr"], u["dtcs"], u["dids"])
-        e.start()
-        uds_ecus.append((e, ub))
+    uds_ecus = simulator.start_diagnostic_ecus(sc, ch)
     ex = EXTRA.get(scenario, {})
     st = collector.MachineState(sc["machine_class"],
                                 labour_rate=Pricing.from_config({"pais": ex.get("pais", "ES")}, sc["machine_class"], ex.get("km", 0)))
@@ -75,9 +70,8 @@ def _structure(scenario: str, seconds: float = 4.0) -> dict:
         time.sleep(1.3)
         sess.request_all()
         if uds_ecus:
-            from .uds import UdsScanner, default_targets
-            UdsScanner(tbus, sess.notifier, timeout=0.3).scan(
-                st, [t for t in default_targets() if t.key.startswith("UDS 29b")])
+            from .uds import UdsScanner
+            UdsScanner(tbus, sess.notifier, timeout=0.3).scan(st)
         bombas = ex.get("bombas")
         if bombas:
             _pump_test(st, sim, bombas)
@@ -86,9 +80,7 @@ def _structure(scenario: str, seconds: float = 4.0) -> dict:
     finally:
         sess.stop()
         sim.stop()
-        for e, ub in uds_ecus:
-            e.stop()
-            ub.shutdown()
+        simulator.stop_diagnostic_ecus(uds_ecus)
         mbus.shutdown()
         tbus.shutdown()
 

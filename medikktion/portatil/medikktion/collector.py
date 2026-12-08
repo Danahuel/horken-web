@@ -11,7 +11,7 @@ import can
 
 from collections import deque
 
-from . import analysis, hidraulica, j1939, kb, seguridad
+from . import analysis, aprendizaje, hidraulica, j1939, kb, seguridad
 
 log = logging.getLogger("medikktion.collector")
 
@@ -55,6 +55,13 @@ class MachineState:
         self._pressure_map_at = 0.0
         self.pressure_profile: str | None = None
         self.pump_test: hidraulica.PumpTest | None = None
+        # Datos propios del fabricante: memoria de los últimos minutos para aprender señales
+        self.prop_frames: deque = deque(maxlen=150000)
+        self.learned_profiles = aprendizaje.load_profiles()
+        self._learned_map: dict[tuple, list] = {}
+        self._learned_map_at = 0.0
+        self.learn: aprendizaje.LearnSession | None = None
+        self.cab_codes: list[dict] = []           # códigos que marca la pantalla de la cabina
 
     @property
     def labour_rate(self):
@@ -103,9 +110,19 @@ class MachineState:
             ecu["ecu_id"] = j1939.decode_ecu_id(data)
         elif pgn in j1939.PGN_DECODERS:
             self.set_values(sa, j1939.decode_params(pgn, data))
-        elif pgn not in (j1939.PGN_REQUEST, j1939.PGN_ADDRESS_CLAIM):
-            if (pgn >= 0xFF00 or pgn == 0xEF00) and self._try_pressure(pgn, sa, data):
-                return
+        elif pgn == j1939.PGN_ADDRESS_CLAIM:
+            nm = j1939.decode_name(data)
+            if nm:
+                ecu["name_info"] = nm
+                if nm.get("function_name") and ecu.get("name", "").startswith(("Controlador del fabricante", "Centralita 0x")):
+                    ecu["name"] = f"{nm['function_name']} (0x{sa:02X})"
+        elif pgn != j1939.PGN_REQUEST:
+            if aprendizaje.is_proprietary(pgn):
+                ecu["proprietary_msgs"] = ecu.get("proprietary_msgs", 0) + 1
+                self.prop_frames.append((time.time(), pgn, sa, data))
+                learned = self._try_learned(pgn, sa, data)
+                if self._try_pressure(pgn, sa, data) or learned:
+                    return
             if not self._try_dbc(pgn, sa, data):
                 self.unknown_pgns[pgn] = self.unknown_pgns.get(pgn, 0) + 1
 
@@ -140,6 +157,102 @@ class MachineState:
                              "source": sa, "t": now}
             self.pressure_log[ch].append((now, v))
         return True
+
+    # ------------------------------------------------- señales aprendidas
+    def _learned_signals(self) -> dict[tuple, list]:
+        now = time.time()
+        if self._learned_map_at and now - self._learned_map_at < 2:
+            return self._learned_map
+        self._learned_map_at = now
+        info = self.machine_info()
+        m: dict[tuple, list] = {}
+        for p in self.learned_profiles:
+            if hidraulica.profile_applies(p, info["brand_key"], info.get("model", ""), info.get("serial", "")):
+                for key, sig in p.get("senales", {}).items():
+                    m.setdefault((sig["pgn"], sig["sa"]), []).append((key, sig))
+        self._learned_map = m
+        return m
+
+    def _try_learned(self, pgn: int, sa: int, data: bytes) -> bool:
+        sigs = self._learned_signals().get((pgn, sa))
+        if not sigs:
+            return False
+        now = time.time()
+        for key, sig in sigs:
+            if sig.get("tipo") == "estado":
+                v = aprendizaje.state_value(sig, data)
+                if v is None:
+                    continue
+                self.live[f"sig.{key}"] = {"value": v, "text": "SÍ" if v else "NO", "unit": "",
+                                           "label": sig["nombre"], "source": sa, "t": now, "learned": True}
+            else:
+                v = aprendizaje.decode(sig, data)
+                if v is None:
+                    continue
+                self.live[f"sig.{key}"] = {"value": round(v, 2), "unit": sig.get("unidad", ""), "label": sig["nombre"],
+                                           "source": sa, "t": now, "learned": True}
+        return True
+
+    def learn_action(self, action: str, **kw) -> dict:
+        """empezar | apuntar | encendido | apagado | buscar | guardar | cancelar."""
+        with self.lock:
+            if action == "empezar":
+                self.learn = aprendizaje.LearnSession(kw.get("name", ""), kw.get("unit", ""),
+                                                      "estado" if kw.get("kind") == "estado" else "valor")
+                return self.learn.to_dict()
+            ls = self.learn
+            if ls is None:
+                raise ValueError("Primero pulse «Empezar» con el nombre de la señal.")
+            if action == "apuntar":
+                ls.mark(float(str(kw.get("value")).replace(",", ".")))
+            elif action in ("encendido", "apagado"):
+                ls.set_state(action == "encendido")
+            elif action == "deshacer":
+                if ls.kind == "valor" and ls.marks:
+                    ls.marks.pop()
+                elif ls.current:
+                    ls.current = ls.windows.pop() if ls.windows else None
+                    if ls.current:
+                        ls.current["t1"] = None
+            elif action == "cancelar":
+                self.learn = None
+                return {"cancelled": True}
+            elif action in ("buscar", "guardar"):
+                frames = list(self.prop_frames)
+            else:
+                raise ValueError(f"Acción desconocida: {action}")
+        if action == "buscar":
+            ok, msg = ls.ready()
+            if not ok:
+                raise ValueError(msg)
+            if not frames:
+                raise ValueError("La máquina no manda datos propios del fabricante por el cable (o aún no ha dado tiempo).")
+            ls.candidates = (aprendizaje.learn_value(frames, ls.marks) if ls.kind == "valor"
+                             else aprendizaje.learn_state(frames, ls.close_state()))
+            for c in ls.candidates:
+                c["pgn_hex"] = f"0x{c['pgn']:04X}"
+            if not ls.candidates:
+                ls.candidates = []
+        elif action == "guardar":
+            idx = int(kw.get("index", 0))
+            if not ls.candidates or idx >= len(ls.candidates):
+                raise ValueError("Primero pulse «Buscar».")
+            c = ls.candidates[idx]
+            sig = {k: c[k] for k in ("pgn", "sa", "byte", "bit", "len", "orden", "escala", "offset", "umbral",
+                                     "on_si_mayor") if k in c}
+            sig.update({"nombre": ls.name, "unidad": ls.unit, "tipo": ls.kind,
+                        "aprendido": datetime.now(timezone.utc).isoformat(), "error_pct": c.get("error_pct")})
+            with self.lock:
+                path = aprendizaje.save_signal(self.machine_info(), ls.key, sig)
+                self.learned_profiles = aprendizaje.load_profiles()
+                self._learned_map_at = 0.0
+            ls.saved = path.name
+        with self.lock:
+            return ls.to_dict()
+
+    def learned_list(self) -> list[dict]:
+        with self.lock:
+            return [{"key": k, **s} for sigs in self._learned_signals().values() for k, s in sigs]
 
     # ----------------------------------------------------- prueba de bombas
     def start_pump_test(self, alivio=None, pilotaje=None, on_step=None) -> dict:
@@ -320,7 +433,8 @@ class MachineState:
                     "name": e["name"], "protocol": e.get("protocol", "J1939"),
                     "software": e.get("software", []), "ecu_id": e.get("ecu_id"),
                     "component": e.get("component"), "calibrations": e.get("calibrations", []),
-                    "vin": e.get("vin"),
+                    "vin": e.get("vin"), "name_info": e.get("name_info"), "ident": e.get("ident"),
+                    "proprietary_msgs": e.get("proprietary_msgs", 0),
                     **{k: e.get(k) for k in COUNTER_KEYS},
                     "active_dtcs": sum(1 for d in active if str(d["source"]) == str(sa)),
                     "history_dtcs": sum(1 for d in dtcs if not d["active"] and str(d["source"]) == str(sa)),

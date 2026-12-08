@@ -129,6 +129,13 @@ SCENARIOS = {
             0x17: {"component": "HAMMEL*VB750DK*SIM-VB750-1608*", "software": ["SIM-HAMMEL-SPS-4.2"],
                    "hours": 6851.2, "dm1": [], "dm2": []},
         },
+        # Control de la trituradora: KWP2000 (centralita antigua), códigos propios del fabricante (inventados)
+        "kwp": [{"addr": 0x28, "dtcs": [(0x2145, 0xE0), (0x3102, 0x20)],
+                 "ident": {0x97: "Control trituradora", 0x91: "SIM-HW-SPS-07", 0x94: "SIM-SPS-4.2.11",
+                           0x8C: "SIM-SPS-008812", 0x8A: "SIM-Steuerungstechnik"}}],
+        # Mensaje propio del control: régimen del rotor, marcha/paro, inversión y temperatura de la reductora
+        # (formato inventado para el simulador, sirve para practicar el aprendizaje de señales)
+        "aux": {"pgn": 0xFF31, "sa": 0x28, "rotor_max": 39},
         "perfil": Perfil(rated_rpm=1800, idle_rpm=700, coolant_set=89, hyd_set=66.0, oil_p_rated=390, boost_max=235,
                           fuel_idle=6.1, fuel_max=84, ambient=9.0, start_coolant=72, start_hyd=52.0, start_oil=70,
                           tank_l=700, fuel_level=58.0, def_level=0.0, load_mean=0.6, cycle_s=16, seed=750),
@@ -154,6 +161,7 @@ SCENARIOS = {
             0x17: {"component": "TEREX*TDS820*SIM-TDS820-2104*", "software": ["SIM-TEREX-ECOTEC-HMI-3.0"],
                    "hours": 3920.3, "dm1": [], "dm2": []},
         },
+        "aux": {"pgn": 0xFF52, "sa": 0x29, "rotor_max": 32},
         "perfil": Perfil(rated_rpm=1800, idle_rpm=750, coolant_set=86, hyd_set=63.5, oil_p_rated=420, boost_max=250,
                           fuel_idle=6.4, fuel_max=79, ambient=12.0, start_coolant=69, start_hyd=50.0, start_oil=66,
                           tank_l=500, fuel_level=41.0, def_level=6.8, load_mean=0.57, cycle_s=14, seed=820),
@@ -171,6 +179,7 @@ class SimulatedMachine:
         self.motor = Motor(self.sc["perfil"])
         self._bam_locks: dict[int, threading.Lock] = {}
         self.values: dict = {}
+        self.aux = {"rotor_on": False, "rotor_rpm": 0.0, "reverse": False, "gearbox_c": 38.0}
         self._threads = [threading.Thread(target=self._periodic, daemon=True),
                          threading.Thread(target=self._responder, daemon=True)]
 
@@ -223,6 +232,14 @@ class SimulatedMachine:
                 if pr:   # mensaje "señuelo" del fabricante: caudal %, temperatura interna y contador
                     self._send(0xFF10, pr["sa"], _u(v["torque_pct"] * 10, 2) + _u((v["hyd_oil_temp_c"] + 40) * 10, 2)
                                + bytes([tick // 10 % 256]))
+            ax = self.sc.get("aux")
+            if ax:
+                self._aux_step(0.1, ax)
+                if tick % 2 == 0:
+                    a = self.aux
+                    flags = (1 if a["rotor_on"] else 0) | (2 if a["reverse"] else 0)
+                    self._send(ax["pgn"], ax["sa"], _u(a["rotor_rpm"] * 10, 2) + bytes([flags, int(a["gearbox_c"] + 40)])
+                               + bytes([tick // 2 % 256, 0xFF, 0xFF, 0xFF]))
             pr = self.sc.get("presiones")
             if pr and "pump1_bar" in v:
                 self._send(pr["pgn"], pr["sa"], _u(v["pump1_bar"] * 10, 2) + _u(v["pump2_bar"] * 10, 2)
@@ -230,9 +247,34 @@ class SimulatedMachine:
             tick += 1
             time.sleep(0.1)
 
+    def _aux_step(self, dt: float, ax: dict) -> None:
+        """Trituradora: el rotor tritura ~28 s, para ~12 s (carga de material) e invierte si se atasca."""
+        a, t = self.aux, time.time() - self._t0
+        phase = t % 40
+        a["rotor_on"] = phase < 28
+        a["reverse"] = a["rotor_on"] and 17 < phase < 19.5
+        target = (ax["rotor_max"] * (0.72 + 0.1 * math.sin(t / 7))) if a["rotor_on"] else 0.0
+        a["rotor_rpm"] += (target - a["rotor_rpm"]) * min(1.0, dt * 1.5)
+        a["gearbox_c"] += ((72.0 if a["rotor_on"] else 64.0) - a["gearbox_c"]) * dt / 400
+
+    def cab_display(self) -> dict:
+        """Lo que enseñaría la pantalla de la cabina (para practicar el aprendizaje en la simulación)."""
+        if not self.sc.get("aux"):
+            return {}
+        a = self.aux
+        return {"Rotor": "en marcha" if a["rotor_on"] else "parado",
+                "Giro": "inverso" if a["reverse"] else "normal",
+                "Régimen del rotor": f"{a['rotor_rpm']:.1f} rpm",
+                "Temperatura reductora": f"{a['gearbox_c']:.0f} °C"}
+
     def _respond(self, pgn, sa):
         e = self.sc["ecus"].get(sa)
         if e is None:
+            return
+        if pgn == j1939.PGN_ADDRESS_CLAIM:
+            func = {0x00: 0, 0x3D: 69, 0x17: 60, 0xE6: 34, 0x03: 3}.get(sa, 130)
+            self._send(pgn, sa, j1939.encode_name(identity=sa * 977 + 12345, manufacturer=0x7F0, function=func),
+                       prio=6)
             return
         if pgn == j1939.PGN_COMPONENT_ID and e.get("component"):
             self._send(pgn, sa, e["component"].encode())
@@ -286,6 +328,72 @@ class SimulatedMachine:
         self._stop.set()
         for t in self._threads:
             t.join(timeout=1)
+
+
+def start_diagnostic_ecus(sc: dict, channel: str) -> list[tuple]:
+    """Arranca las centralitas UDS y KWP2000 del escenario en el bus virtual. [(centralita, bus)]."""
+    out = []
+    for u in sc.get("uds", []):
+        ub = can.Bus(interface="virtual", channel=channel)
+        out.append((SimulatedUdsEcu(ub, u["addr"], u["dtcs"], u["dids"]), ub))
+    for k in sc.get("kwp", []):
+        kb_ = can.Bus(interface="virtual", channel=channel)
+        out.append((SimulatedKwpEcu(kb_, k["addr"], k["dtcs"], k["ident"]), kb_))
+    for e, _ in out:
+        e.start()
+    return out
+
+
+def stop_diagnostic_ecus(ecus: list[tuple]) -> None:
+    for e, b in ecus:
+        e.stop()
+        b.shutdown()
+
+
+class SimulatedKwpEcu:
+    """Centralita KWP2000 mínima: 0x18 averías, 0x1A identificación, 0x3E; no habla UDS (0x19/0x22 → 0x11)."""
+
+    def __init__(self, bus: can.BusABC, address: int, dtcs, ident: dict, tester: int = 0xF9):
+        self.bus, self.dtcs, self.ident = bus, dtcs, ident
+        self.notifier = can.Notifier(bus, [], timeout=0.1)
+        addr = isotp.Address(isotp.AddressingMode.NormalFixed_29bits, source_address=address, target_address=tester)
+        self.stack = isotp.NotifierBasedCanStack(bus, self.notifier, address=addr,
+                                                 params={"tx_data_min_length": 8, "blocking_send": False})
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._loop, daemon=True)
+        self.received: list[bytes] = []
+
+    def _answer(self, req: bytes) -> bytes:
+        sid = req[0]
+        if sid == 0x18 and len(req) >= 2:
+            out = bytearray([0x58, len(self.dtcs)])
+            for code, status in self.dtcs:
+                out += code.to_bytes(2, "big") + bytes([status])
+            return bytes(out)
+        if sid == 0x1A and len(req) >= 2:
+            if req[1] in self.ident:
+                return bytes([0x5A, req[1]]) + self.ident[req[1]].encode()
+            return bytes([0x7F, 0x1A, 0x12])
+        if sid == 0x3E:
+            return bytes([0x7E])
+        return bytes([0x7F, sid, 0x11])
+
+    def _loop(self):
+        while not self._stop.is_set():
+            req = self.stack.recv(block=True, timeout=0.1)
+            if req:
+                self.received.append(bytes(req))
+                self.stack.send(self._answer(bytes(req)))
+
+    def start(self):
+        self.stack.start()
+        self._t.start()
+
+    def stop(self):
+        self._stop.set()
+        self._t.join(timeout=1)
+        self.stack.stop()
+        self.notifier.stop()
 
 
 class SimulatedUdsEcu:

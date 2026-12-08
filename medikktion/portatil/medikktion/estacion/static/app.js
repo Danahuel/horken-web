@@ -163,7 +163,7 @@ function render() {
   const d = S.disk;
   $("#sys").innerHTML = `
     <dt>Nube (Firebase)</dt><dd class="${S.firebase ? "yes" : "no"}">${S.firebase ? "configurada" : "sin configurar"}</dd>
-    <dt>Correo (Gmail)</dt><dd class="${S.gmail ? "yes" : "no"}">${S.gmail ? "configurado" : "sin configurar"}</dd>
+    <dt>Correo (Hostinger)</dt><dd class="${S.gmail ? "yes" : "no"}">${S.gmail ? "configurado" : "sin configurar"}</dd>
     <dt>Pendientes de subir</dt><dd class="${d.pending ? "no" : ""}">${d.pending}</dd>
     <dt>Espacio usado</dt><dd>${num(d.mb, 1)} MB</dd>`;
 

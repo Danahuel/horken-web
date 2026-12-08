@@ -20,7 +20,7 @@ El informe PDF se envía por email a los correos que elijáis.
 | `app/` | App Android (y web) para ti y tu mecánico |
 | `firebase/firestore.rules` | Reglas: solo vuestros dos correos pueden entrar |
 | `docs/` | Capturas e informe PDF de ejemplo |
-| `GUIA.md` | Montaje paso a paso (Windows, Firebase, Gmail, móviles) |
+| `GUIA.md` | Montaje paso a paso (Windows, Firebase, correo, móviles) |
 
 ## La estación de lectura (portátil)
 
@@ -54,7 +54,7 @@ Arjes VZ950 con centralita de otra máquina y Hamm H13i en buen estado. Se regen
 2. **Portátil → nube (internet, normalmente la zona Wi-Fi del móvil):** cada 2 s se sube el estado completo
    de la máquina a Firestore con la clave de servicio.
 3. **Nube → móviles:** la app está suscrita al documento y recibe cada cambio al instante (< 1 s).
-4. **Vuelta:** "Enviar informe" en la app → el portátil genera el PDF y lo manda por Gmail.
+4. **Vuelta:** "Enviar informe" en la app → el portátil genera el PDF y lo manda por correo (Hostinger).
 
 **A prueba de cortes:** la subida va en un hilo aparte con reintentos (2 → 60 s), copia local cada 5 s,
 sesiones terminadas sin conexión en `sesiones/pendientes/` (se suben al arrancar o con
@@ -170,7 +170,7 @@ py -m medikktion leer --interfaz rp1210 --canal NULN2R32 --dispositivo 1 --bitra
 Otros lectores que también funcionan (Windows y Mac): PEAK PCAN-USB (`--interfaz pcan`), CANable (`--interfaz slcan`), Kvaser (`--interfaz kvaser`).
 El programa **solo lee**. No escribe nada en las centralitas.
 
-## 3. Firebase y Gmail: asistente automático
+## 3. Firebase y correo: asistente automático
 
 `python -m medikktion configurar` (o `diagnostico.bat` → 6) crea la base de datos, las cuentas,
 las reglas de seguridad, registra la app y os envía por email el código de la app y la contraseña.
@@ -190,8 +190,9 @@ Consumo: con un envío cada 2 s son unas 1.800 escrituras por hora de diagnósti
 
 ## 4. Email (gratis)
 
-Lo envía el portátil por Gmail. Así no hace falta el plan de pago de Firebase.
-Cuenta de Google → Seguridad → Verificación en 2 pasos → **Contraseñas de aplicación** → crear una y ponerla en `config.json`.
+Lo envía el portátil por SMTP desde tu correo de Hostinger (`smtp.hostinger.com`, puerto 465 SSL, usuario = dirección
+completa, contraseña = la del buzón). Así no hace falta el plan de pago de Firebase.
+También sirve Gmail (`smtp.gmail.com`, 587, contraseña de aplicación) u otro servidor: se cambia en `config.json` → `smtp`.
 Desde la app, pestaña *Informe*: añadir correos → *Enviar informe*. El portátil genera el PDF y lo envía.
 
 ## 5. App Android

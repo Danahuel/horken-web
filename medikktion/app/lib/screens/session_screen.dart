@@ -510,7 +510,12 @@ class MeasuresTab extends StatelessWidget {
           mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 2.05,
           children: [
             for (final k in extra)
-              Readout(m: measureFor(k, s.live[k] as Map), value: (asNum((s.live[k] as Map)['value']) ?? 0).toDouble()),
+              Readout(
+                m: measureFor(k, s.live[k] as Map),
+                value: (asNum((s.live[k] as Map)['value']) ?? 0).toDouble(),
+                text: (s.live[k] as Map)['text'] as String?,
+                note: (s.live[k] as Map)['learned'] == true ? 'aprendida en esta máquina' : null,
+              ),
           ],
         ),
       ],

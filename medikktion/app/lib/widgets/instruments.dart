@@ -418,7 +418,9 @@ class _DialPainter extends CustomPainter {
 class Readout extends StatelessWidget {
   final Measure m;
   final double value;
-  const Readout({super.key, required this.m, required this.value});
+  final String? text; // señales de encendido/apagado: «SÍ» / «NO»
+  final String? note;
+  const Readout({super.key, required this.m, required this.value, this.text, this.note});
   @override
   Widget build(BuildContext context) {
     final p = context.p;
@@ -429,9 +431,12 @@ class Readout extends StatelessWidget {
       border: alert ? p.danger.withValues(alpha: 0.5) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(m.label.toUpperCase(), style: label(context, size: 9.5), maxLines: 1, overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 8),
+        if (note != null) Text(note!, style: tx(context, 9.5, color: p.gold), maxLines: 1),
+        SizedBox(height: note != null ? 4 : 8),
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-            child: LiveNumber(value, decimals: m.decimals, unit: m.unit, size: 22, color: alert ? p.danger : p.text)),
+            child: text != null
+                ? Text(text!, style: tx(context, 22, color: value > 0 ? p.gold : p.text3, w: FontWeight.w500))
+                : LiveNumber(value, decimals: m.decimals, unit: m.unit, size: 22, color: alert ? p.danger : p.text)),
         const SizedBox(height: 10),
         Smooth(
           value: f,

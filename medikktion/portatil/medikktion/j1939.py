@@ -57,6 +57,7 @@ PGN_IO = 0xFEDC               # 65244  Ralentí: combustible (SPN 236) y horas (
 PGN_DM21 = 0xC100             # 49408  Tiempo/distancia con testigo y desde el último borrado de averías
 
 ON_REQUEST_PGNS = [
+    PGN_ADDRESS_CLAIM,      # cada centralita dice quién es (fabricante y función): descubre las que no hablan
     PGN_COMPONENT_ID, PGN_SOFTWARE_ID, PGN_ECU_ID, PGN_HOURS,
     PGN_VD, PGN_VDHR, PGN_LFC, PGN_DM2, PGN_DM19, PGN_VI, PGN_IO, PGN_DM21,
     PGN_DM6, PGN_DM27, PGN_DM28, PGN_DM12, PGN_DM23, PGN_DM4,
@@ -426,3 +427,31 @@ def encode_dm4(frames: list[dict]) -> bytes:
             + int(fr.get("speed_kmh", 0) * 256).to_bytes(2, "little")
         out += bytes([len(body)]) + body
     return bytes(out)
+
+
+# Función de la centralita en su NAME (SAE J1939-81, funciones comunes a todos los sectores)
+NAME_FUNCTIONS = {0: "Motor", 3: "Transmisión", 9: "Frenos", 19: "Cuadro de instrumentos",
+                  25: "Pasarela de red", 29: "Pantalla / terminal", 30: "Ordenador de gestión",
+                  34: "Control de bomba hidráulica", 60: "Pantalla de cabina", 69: "Postratamiento de escape"}
+INDUSTRY_GROUPS = {0: "Global", 1: "Carretera", 2: "Agrícola y forestal", 3: "Construcción", 4: "Marina",
+                   5: "Industrial / generadores"}
+
+
+def decode_name(data: bytes) -> dict | None:
+    """NAME de 64 bits de la reclamación de dirección: quién fabricó la centralita y qué hace."""
+    if len(data) < 8:
+        return None
+    n = int.from_bytes(data[:8], "little")
+    function = (n >> 40) & 0xFF
+    industry = (n >> 60) & 0x7
+    return {"identity": n & 0x1FFFFF, "manufacturer_code": (n >> 21) & 0x7FF, "ecu_instance": (n >> 32) & 0x7,
+            "function_instance": (n >> 35) & 0x1F, "function": function,
+            "function_name": NAME_FUNCTIONS.get(function) if function < 128 else None,
+            "vehicle_system": (n >> 49) & 0x7F, "industry_group": industry,
+            "industry_name": INDUSTRY_GROUPS.get(industry, str(industry))}
+
+
+def encode_name(identity: int, manufacturer: int, function: int, industry: int = 3, vehicle_system: int = 0) -> bytes:
+    n = (identity & 0x1FFFFF) | (manufacturer & 0x7FF) << 21 | (function & 0xFF) << 40 \
+        | (vehicle_system & 0x7F) << 49 | (industry & 0x7) << 60 | 1 << 63
+    return n.to_bytes(8, "little")

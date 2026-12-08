@@ -2,12 +2,12 @@
 
 Tú solo creas el proyecto en Firebase y descargas la clave de servicio.
 El asistente hace el resto con esa clave:
-  1. Guarda config.json (Gmail, correos, tarifa).
+  1. Guarda config.json (correo de Hostinger, destinatarios, tarifa).
   2. Activa el inicio de sesión por email, crea la base de datos (si puede) y
      las cuentas tuya y de tu mecánico con contraseña aleatoria.
   3. Publica las reglas de seguridad con vuestros dos correos.
   4. Registra la app Android y genera el CÓDIGO DE LA APP (se pega en el móvil).
-  5. Prueba Firestore y Gmail, y os manda a los dos un email con el código y la contraseña.
+  5. Prueba Firestore y el correo, y os manda a los dos un email con el código y la contraseña.
 Cada paso que no se pueda hacer automáticamente explica qué pulsar en la consola.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import getpass
 import json
 import secrets
 import shutil
-import smtplib
+from . import mailer
 import time
 from email.message import EmailMessage
 from pathlib import Path
@@ -141,9 +141,8 @@ def ensure_user(auth, email: str, display_name: str | None = None) -> tuple[str 
 
 def test_smtp(smtp: dict) -> tuple[bool, str]:
     try:
-        with smtplib.SMTP(smtp.get("host", "smtp.gmail.com"), int(smtp.get("port", 587)), timeout=20) as s:
-            s.starttls()
-            s.login(smtp["user"], smtp["password"])
+        with mailer.connect(smtp, timeout=20):
+            pass
         return True, "ok"
     except Exception as e:  # noqa: BLE001
         return False, str(e)
@@ -169,9 +168,7 @@ Ya tienes acceso a Medikktion.
 
 Cuando se lea una máquina, aparecerá en la app en el momento.
 """)
-    with smtplib.SMTP(smtp.get("host", "smtp.gmail.com"), int(smtp.get("port", 587)), timeout=30) as s:
-        s.starttls()
-        s.login(smtp["user"], smtp["password"])
+    with mailer.connect(smtp) as s:
         s.send_message(msg)
 
 
@@ -197,18 +194,27 @@ def run_wizard(folder: Path = Path(".")) -> int:
 
     # 2. Datos
     cfg["operator"] = _ask("Tu nombre (aparece en los informes)", cfg.get("operator") or "Daniel")
-    me = _ask("Tu email (Gmail desde el que se envían los informes)", cfg.get("smtp", {}).get("user", ""))
+    old = cfg.get("smtp", {})
+    me = _ask("Tu email desde el que se envían los informes (el de Hostinger, p. ej. info@tudominio.com)",
+              old.get("user", ""))
     mech = _ask("Email de tu mecánico", cfg.get("mechanic_email", ""))
     mech_name = _ask("Nombre de tu mecánico", cfg.get("mechanic_name", "mecánico"))
-    print("Contraseña de aplicación de Gmail (16 letras; Cuenta de Google → Seguridad → Contraseñas de aplicación).")
-    app_pw = getpass.getpass("Pega la contraseña de aplicación (no se ve al escribir): ").replace(" ", "") \
-        or cfg.get("smtp", {}).get("password", "")
+    prov = mailer.guess_provider(me)
+    same = old.get("user") == me and old.get("host")
+    host = _ask("Servidor de correo saliente (SMTP)", old["host"] if same else prov["host"])
+    port = int(_ask("Puerto (465 = SSL, 587 = STARTTLS)", str(old.get("port") if same else prov["port"])))
+    if "gmail" in host:
+        print("Contraseña de aplicación de Gmail (16 letras; Cuenta de Google → Seguridad → Contraseñas de aplicación).")
+    else:
+        print("Contraseña del buzón de correo (la que pusiste en Hostinger → hPanel → Correos → Cuentas de correo).")
+    pw = getpass.getpass("Escríbela (no se ve al escribir; Intro = dejar la que había): ")
+    pw = (pw.replace(" ", "") if "gmail" in host else pw) or old.get("password", "")
     cfg.update({"mechanic_email": mech, "mechanic_name": mech_name,
                 "default_recipients": sorted({me, mech} - {""}),
                 "pais": (_ask("País donde trabajas normalmente (ES = España, DE = Alemania)", cfg.get("pais", "ES")) or "ES").upper(),
                 "labour_rate": float(_ask("Tarifa de mano de obra €/h (mínimo 75 en España, 120 en Alemania)",
                                           str(cfg.get("labour_rate", 75)))),
-                "smtp": {"host": "smtp.gmail.com", "port": 587, "user": me, "password": app_pw,
+                "smtp": {"host": host, "port": port, "user": me, "password": pw,
                          "from": f"Medikktion Diagnóstico <{me}>"}})
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{OK} config.json guardado")
@@ -269,7 +275,7 @@ def run_wizard(folder: Path = Path(".")) -> int:
     except Exception as e:  # noqa: BLE001
         print(f"{FAIL} Firestore: {e}")
     ok, info = test_smtp(cfg["smtp"])
-    print(f"{OK if ok else FAIL} Gmail: {'acceso correcto' if ok else info}")
+    print(f"{OK if ok else FAIL} Correo ({cfg['smtp']['host']}): {'acceso correcto' if ok else info}")
     if ok and code:
         for email, (name, pw) in users.items():
             try:
@@ -321,7 +327,7 @@ def check(folder: Path = Path(".")) -> int:
         bad += 1
         print(f"{FAIL} Firebase: {e}")
     ok, info = test_smtp(cfg.get("smtp", {}))
-    print(f"{OK if ok else FAIL} Gmail: {'ok' if ok else info}")
+    print(f"{OK if ok else FAIL} Correo: {'ok' if ok else info}")
     bad += not ok
     if sys.platform == "win32":
         from .rp1210 import list_adapters

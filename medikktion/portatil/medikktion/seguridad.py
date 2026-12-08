@@ -10,10 +10,13 @@ Permitido:
   mensajes largos.
 - UDS: TesterPresent (0x3E), leer averías (0x19) y leer datos (0x22), en una sola
   trama; y las tramas de control de flujo para recibir respuestas largas.
+- KWP2000 (centralitas antiguas): leer averías (0x18) y leer identificación (0x1A).
 
 Bloqueado, entre otros: borrar averías (DM3, DM11, UDS 0x14), escribir datos
 (0x2E), rutinas (0x31), cambio de sesión (0x10), acceso de seguridad (0x27),
-reinicio (0x11), programación (0x34-0x37) y cualquier PGN no previsto.
+reinicio (0x11), programación (0x34-0x37), en KWP2000 borrar (0x14), escribir
+(0x3B), control de salidas (0x30) y leer memoria por dirección (0x23), y cualquier
+PGN no previsto.
 """
 from __future__ import annotations
 
@@ -26,7 +29,8 @@ from . import j1939
 log = logging.getLogger(__name__)
 
 READ_PGNS = frozenset(j1939.ON_REQUEST_PGNS) | {j1939.PGN_DM1}
-UDS_READ_SERVICES = frozenset({0x3E, 0x19, 0x22})
+UDS_READ_SERVICES = frozenset({0x3E, 0x19, 0x22,
+                               0x18, 0x1A})   # KWP2000: leer averías por estado, leer identificación
 TP_RECEIVE_CONTROL = frozenset({17, 19, 255})   # CTS, EndOfMsgAck, Abort
 PGN_TP_CM = 0xEC00
 

@@ -45,8 +45,27 @@ FTB = {
 }
 ELECTRICAL_FTB = set(range(0x11, 0x20)) | {0x01, 0x21, 0x22, 0x31, 0x36, 0x37}
 
-DIDS = {0xF190: "vin", 0xF187: "part_number", 0xF188: "ecu_software", 0xF189: "software_version",
-        0xF191: "hardware_number", 0xF18C: "ecu_serial", 0xF197: "system_name", 0xF18A: "supplier"}
+# Identificación estándar ISO 14229 (F180-F19F). Se leen todas las que la centralita tenga.
+DIDS = {0xF180: "boot_software", 0xF181: "application_software", 0xF182: "application_data",
+        0xF183: "boot_fingerprint", 0xF184: "application_fingerprint", 0xF186: "active_session",
+        0xF187: "part_number", 0xF188: "ecu_software", 0xF189: "software_version", 0xF18A: "supplier",
+        0xF18B: "manufacture_date", 0xF18C: "ecu_serial", 0xF190: "vin", 0xF191: "hardware_number",
+        0xF192: "supplier_hardware_number", 0xF193: "supplier_hardware_version",
+        0xF194: "supplier_software_number", 0xF195: "supplier_software_version", 0xF197: "system_name",
+        0xF198: "repair_shop_code", 0xF199: "programming_date", 0xF19D: "install_date"}
+DID_LABELS = {"boot_software": "Software de arranque", "application_software": "Software de aplicación",
+              "application_data": "Datos de aplicación", "boot_fingerprint": "Huella (arranque)",
+              "application_fingerprint": "Huella (último programado)", "active_session": "Sesión activa",
+              "part_number": "Referencia", "ecu_software": "Software", "software_version": "Versión de software",
+              "supplier": "Fabricante de la centralita", "manufacture_date": "Fecha de fabricación",
+              "ecu_serial": "Nº de serie", "vin": "Bastidor", "hardware_number": "Hardware",
+              "supplier_hardware_number": "Hardware (proveedor)", "supplier_hardware_version": "Versión de hardware",
+              "supplier_software_number": "Software (proveedor)", "supplier_software_version": "Versión (proveedor)",
+              "system_name": "Sistema", "repair_shop_code": "Taller que la programó",
+              "programming_date": "Fecha de programación", "install_date": "Fecha de montaje",
+              "ecu_identification": "Identificación", "spare_part_number": "Referencia de recambio",
+              "vehicle_manufacturer_ecu_software": "Software", "vehicle_manufacturer_ecu_software_version": "Versión de software",
+              "software_number": "Software", "programming_date_kwp": "Fecha de programación"}
 
 ADDRESS_NAMES_29 = {0x00: "Motor", 0x03: "Transmisión", 0x0B: "Frenos", 0x17: "Cuadro", 0x21: "Cabina",
                     0x3D: "Postratamiento", 0x10: "Retardador", 0x27: "Gestión"}
@@ -59,7 +78,8 @@ class _TextCodec(udsoncan.DidCodec):
         raise NotImplementedError
 
     def decode(self, payload: bytes):
-        return payload.decode("ascii", errors="replace").strip("\x00\xff ")
+        from .kwp import _text
+        return _text(payload)
 
     def __len__(self):
         raise udsoncan.DidCodec.ReadAllRemainingData
@@ -141,7 +161,8 @@ def default_targets(tester: int = 0xF9) -> list[UdsTarget]:
     return t
 
 
-def discover(bus: can.BusABC, notifier: can.Notifier, tester: int = 0xF9, wait: float = 0.8) -> list[UdsTarget]:
+def discover(bus: can.BusABC, notifier: can.Notifier, tester: int = 0xF9, wait: float = 0.8,
+             sweep: bool = True) -> list[UdsTarget]:
     """Pregunta "¿quién está?" a todas las centralitas a la vez (TesterPresent funcional)
     en 29 bits (red J1939) y en 11 bits (OBD), y devuelve las que contestan."""
     found: dict[str, UdsTarget] = {}
@@ -170,6 +191,18 @@ def discover(bus: can.BusABC, notifier: can.Notifier, tester: int = 0xF9, wait: 
                 bus.send(can.Message(arbitration_id=arb, data=tp, is_extended_id=ext))
             except can.CanError:
                 pass
+        if sweep:
+            # Barrido: "¿estás ahí?" a cada dirección de diagnóstico (0x18DA..), una a una. Algunas centralitas
+            # solo contestan a peticiones dirigidas. Es la misma pregunta inofensiva (TesterPresent) y va
+            # solo por el canal de diagnóstico, nunca por identificadores de control de la máquina.
+            for ta in range(0x00, 0xFE):
+                if ta == tester:
+                    continue
+                try:
+                    bus.send(can.Message(arbitration_id=0x18DA0000 | (ta << 8) | tester, data=tp, is_extended_id=True))
+                except can.CanError:
+                    pass
+                time.sleep(0.002)               # no saturar el bus (≈1 % de su capacidad)
         time.sleep(wait)
     finally:
         notifier.remove_listener(lst)
@@ -189,15 +222,47 @@ class UdsScanner:
                     "exception_on_negative_response": True, "exception_on_unexpected_response": False})
         return Client(PythonIsoTpConnection(stack), config=cfg)
 
-    def scan_target(self, target: UdsTarget) -> dict | None:
+    def scan_target(self, target: UdsTarget, answered: bool = False) -> dict | None:
+        """Prueba UDS; si la centralita no lo habla (o solo contestó al «¿estás ahí?»), prueba KWP2000."""
+        r = self._scan_uds(target)
+        if r is not None and not r.pop("_try_kwp", False):
+            return r
+        if r is not None or answered:
+            k = self._scan_kwp(target)
+            if k is not None:
+                return k
+        return r
+
+    def _scan_kwp(self, target: UdsTarget) -> dict | None:
+        from .kwp import KwpClient
+        stack = isotp.NotifierBasedCanStack(self.bus, self.notifier, address=target.address, params={
+            "tx_data_min_length": 8, "tx_padding": 0xCC, "blocking_send": False})
+        stack.start()
+        try:
+            c = KwpClient(stack, timeout=self.timeout * 2)
+            dtcs = c.dtcs()
+            info = c.identification()
+            if dtcs is None and not info:
+                return None
+            return {"key": target.key.replace("UDS", "KWP"), "name": target.name, "dtcs": dtcs or [],
+                    "info": info, "protocol": "KWP2000"}
+        except Exception as e:  # noqa: BLE001
+            log.debug("KWP %s: %s", target.key, e)
+            return None
+        finally:
+            stack.stop()
+
+    def _scan_uds(self, target: UdsTarget) -> dict | None:
         try:
             with self._client(target) as client:
                 try:
                     resp = client.get_dtc_by_status_mask(0xFF)
                 except udsoncan.exceptions.TimeoutException:
                     return None  # nadie contesta en esa dirección
-                except udsoncan.exceptions.NegativeResponseException:
+                except udsoncan.exceptions.NegativeResponseException as e:
                     resp = None   # existe pero no da averías con esta petición
+                    if getattr(getattr(e, "response", None), "code", None) == 0x11:
+                        return {"_try_kwp": True, "key": target.key, "name": target.name, "dtcs": [], "info": {}}
                 dtcs = [] if resp is None else [(d.id, d.status.get_byte_as_int()) for d in resp.service_data.dtcs]
                 info = {}
                 for did, key in DIDS.items():
@@ -205,7 +270,7 @@ class UdsScanner:
                         info[key] = client.read_data_by_identifier_first(did)
                     except Exception:  # noqa: BLE001  DID no soportado
                         continue
-                return {"key": target.key, "name": target.name, "dtcs": dtcs, "info": info}
+                return {"key": target.key, "name": target.name, "dtcs": dtcs, "info": info, "protocol": "UDS"}
         except Exception as e:  # noqa: BLE001
             log.debug("UDS %s: %s", target.key, e)
             return None
@@ -213,7 +278,9 @@ class UdsScanner:
     def targets_for(self, state, tester: int = 0xF9) -> list[UdsTarget]:
         """Direcciones a probar: las que contestan al "¿quién está?", las típicas y las que ya
         hablan J1939 en el bus (muchas centralitas modernas atienden UDS en su misma dirección)."""
-        out: dict[str, UdsTarget] = {t.key: t for t in discover(self.bus, self.notifier, tester)}
+        found = discover(self.bus, self.notifier, tester)
+        self.answered = {t.key for t in found}
+        out: dict[str, UdsTarget] = {t.key: t for t in found}
         for t in default_targets(tester):
             out.setdefault(t.key, t)
         for sa in [k for k in list(state.ecus) if isinstance(k, int) and k not in (tester, 0xFE, 0xFF)]:
@@ -225,16 +292,25 @@ class UdsScanner:
     def scan(self, state, targets: list[UdsTarget] | None = None) -> int:
         """Escanea y vuelca el resultado en el MachineState. Devuelve nº de centralitas UDS."""
         found = 0
-        for t in targets if targets is not None else self.targets_for(state):
-            r = self.scan_target(t)
+        targets = targets if targets is not None else self.targets_for(state)
+        answered = getattr(self, "answered", set())
+        for t in targets:
+            r = self.scan_target(t, answered=t.key in answered)
             if not r:
                 continue
             found += 1
-            info = r["info"]
-            sw = [v for k, v in info.items() if k in ("ecu_software", "software_version", "part_number") and v]
+            info, proto, key = r["info"], r.get("protocol", "UDS"), r.get("key", t.key)
+            sw = [v for k, v in info.items() if k in ("ecu_software", "software_version", "application_software",
+                                                      "software_number", "vehicle_manufacturer_ecu_software") and v]
             name = f"{t.name}" + (f" · {info['system_name']}" if info.get("system_name") else "")
-            state.add_ecu(t.key, name, "UDS", software=sw, vin=info.get("vin"),
-                          ecu_id={"part_number": info.get("part_number", ""), "serial": info.get("ecu_serial", ""),
-                                  "manufacturer": info.get("supplier", "")})
-            state.set_dtcs(t.key, [enrich_uds(i, s, name, state.labour_rate) for i, s in r["dtcs"]])
+            state.add_ecu(key, name, proto, software=sw, vin=info.get("vin"),
+                          ecu_id={"part_number": info.get("part_number") or info.get("spare_part_number", ""),
+                                  "serial": info.get("ecu_serial", ""), "manufacturer": info.get("supplier", "")},
+                          ident={DID_LABELS.get(k, k): v for k, v in info.items() if v})
+            if proto == "KWP2000":
+                from .kwp import enrich_kwp
+                engine = "motor" in name.lower() or "engine" in name.lower()
+                state.set_dtcs(key, [enrich_kwp(c, s, name, state.labour_rate, engine) for c, s in r["dtcs"]])
+            else:
+                state.set_dtcs(key, [enrich_uds(i, s, name, state.labour_rate) for i, s in r["dtcs"]])
         return found
