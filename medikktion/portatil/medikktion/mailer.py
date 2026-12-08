@@ -23,7 +23,8 @@ def send_report(smtp: dict, recipients: list[str], snapshot: dict, pdf_path: Pat
     lines = [f"Máquina: {m.get('brand_name')} {m.get('model')} · Nº serie {m.get('serial')}",
              f"Horas marcadas: {t.get('reported_hours')} · {t['label']} ({t['score']}/100)",
              f"Averías activas: {s['active_dtcs']} · históricas: {s['history_dtcs']}",
-             f"Coste estimado: {s['repair_cost_min_eur']} – {s['repair_cost_max_eur']} €", ""]
+             *([f"Coste estimado: {s['repair_cost_min_eur']} – {s['repair_cost_max_eur']} €"]
+               if snapshot.get("show_prices") is not False else []), ""]
     for d in snapshot["dtcs"]:
         if d["active"]:
             lines.append(f"[{d['severity']}/5] {d['code']} {d['name']} — {d['fmi_text']} ({d['source_name']})")

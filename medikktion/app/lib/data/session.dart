@@ -37,6 +37,8 @@ class Session {
   List<String> get protocols => ((raw['protocols'] as List?) ?? []).map((e) => '$e').toList();
 
   bool get isLive => raw['status'] == 'live';
+  /// Botón «€»: con o sin importes para este cliente (app, informe PDF y email).
+  bool get showPrices => raw['show_prices'] != false;
   bool get simulated => raw['simulated'] == true;
   String get operator => '${raw['operator'] ?? ''}';
   String get location => '${raw['location'] ?? ''}';

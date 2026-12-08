@@ -74,7 +74,8 @@ class PumpTestPanel extends StatelessWidget {
           for (final f in faults) ...[
             Text('${f['name']}', style: tx(context, 14, w: FontWeight.w500, color: p.danger)),
             const SizedBox(height: 4),
-            Text('Reparación: ${euros(f['cost_min_eur'], f['cost_max_eur'])} · dificultad ${f['difficulty']}/5',
+            Text(s.showPrices ? 'Reparación: ${euros(f['cost_min_eur'], f['cost_max_eur'])} · dificultad ${f['difficulty']}/5'
+                : 'Dificultad ${f['difficulty']}/5',
                 style: tx(context, 12.5, color: p.gold)),
             const SizedBox(height: 4),
             Text('Primero: ${((f['steps'] as List?) ?? []).take(1).join()}',

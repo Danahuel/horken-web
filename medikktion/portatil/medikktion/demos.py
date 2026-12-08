@@ -23,6 +23,8 @@ DEMOS = {
     "fuchs": ("Hamburgo · Terminal de chatarra Waltershof", 22, True, "Mantenimiento preventivo"),
     "arjes": ("Valencia · Planta de reciclaje de madera", 14, False, "Avería en planta"),
     "hamm": ("Stuttgart · Autobahn A8, tramo 4", 25, False, "Control de flota"),
+    "hammel750": ("Zaragoza · Gestor de residuos voluminosos", 16, False, "Revisión de compra"),
+    "terex820": ("Murcia · Planta de compostaje", 12, False, "Avería: pierde potencia"),
 }
 # País (tarifa), km de desplazamiento, precio que piden y lecturas anteriores de la misma máquina
 EXTRA = {
@@ -39,6 +41,9 @@ EXTRA = {
                            "labour_hours": 3.5, "parts": "Termostato + refrigerante", "notes": "Radiador limpiado",
                            "by": "mecánico", "at": "2025-11-04T09:12:00Z"}]},
     "arjes": {"pais": "ES", "km": 15, "precio": 210000, "historia": []},
+    "hammel750": {"pais": "ES", "km": 40, "precio": 185000, "historia": []},
+    "terex820": {"pais": "ES", "km": 25, "precio": None,
+                 "historia": [{"date": "2025-06-17", "engine_hours": 3340.2, "active": 0, "health": 95, "location": "Murcia"}]},
     "hamm": {"pais": "DE", "km": 60, "precio": None,
              "historia": [{"date": "2025-03-14", "engine_hours": 2604.5, "active": 0, "health": 98, "location": "Stuttgart"},
                           {"date": "2025-09-29", "engine_hours": 2880.0, "active": 1, "health": 92, "location": "Ulm"}]},

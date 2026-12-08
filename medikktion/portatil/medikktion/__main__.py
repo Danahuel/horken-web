@@ -97,9 +97,10 @@ def run(bus: can.BusABC | None, cfg: dict, args, sim=None, car=None, j1587_api=N
     state = collector.MachineState(machine_class=args.clase, labour_rate=pricing, dbc=dbc)
     state.plate = plate_from_args(args)
     state.asking_price = getattr(args, "precio", None)
+    state.show_prices = not getattr(args, "sin_precios", False) and cfg.get("mostrar_precios", True) is not False
     sess = collector.DiagnosticSession(bus, state) if bus is not None else None
     session_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
-    meta = {"session_id": session_id, "operator": cfg.get("operator", args.operador),
+    meta = {"session_id": session_id, "operator": cfg.get("operator") or args.operador or "Daniel",
             "location": args.ubicacion, "recipients": cfg.get("default_recipients", []),
             "simulated": sim is not None, "started_at": datetime.now(timezone.utc).isoformat(),
             "plate": state.plate, "asking_price": state.asking_price}
@@ -156,6 +157,12 @@ def run(bus: can.BusABC | None, cfg: dict, args, sim=None, car=None, j1587_api=N
         elif not active and rec.active:
             path = rec.stop()
             print(f"\nGrabación guardada: {path} ({rec.frames} tramas)")
+        sink.publish({**state.snapshot(), "recording": rec.status()})
+
+    def set_prices(show: bool):
+        """Botón «Precios»: el informe y la app muestran (o no) los importes de esta lectura."""
+        state.show_prices = bool(show)
+        print(f"\nPrecios {'visibles' if show else 'ocultos'} para esta lectura")
         sink.publish({**state.snapshot(), "recording": rec.status()})
 
     pump_rec = {"auto": False}
@@ -250,10 +257,11 @@ def run(bus: can.BusABC | None, cfg: dict, args, sim=None, car=None, j1587_api=N
     if costs:
         state.pricing.real_costs = costs
         print(f"Precios aprendidos de {sum(len(v) for v in costs.values())} reparación(es) real(es).")
-    sink.watch_report_requests(send_report, set_recording)
+    sink.watch_report_requests(send_report, set_recording, set_prices)
     if hooks is not None:
         hooks.update({
             "record": set_recording, "report": send_report, "session_id": session_id, "meta": meta, "pump": pump,
+            "prices": set_prices,
             "snapshot": lambda: {**meta, **state.snapshot(), "recording": rec.status()},
             "connection": lambda: (sink.connection_info() | {"pending": sink.pending_count()}) if resilient else None,
         })
@@ -326,6 +334,7 @@ def main(argv=None):
     common.add_argument("--intervalo", type=float, default=2.0, help="segundos entre envíos a la app")
     common.add_argument("--carpeta", default="sesiones")
     common.add_argument("--operador", default="")
+    common.add_argument("--sin-precios", action="store_true", help="informe y app sin importes (para este cliente)")
     common.add_argument("--ubicacion", default="")
     common.add_argument("--email", nargs="*", help="enviar el informe al terminar a estos correos")
     common.add_argument("--local", action="store_true", help="no usar Firebase aunque esté configurado")
@@ -361,7 +370,7 @@ def main(argv=None):
     es = sub.add_parser("estacion", help="abre la ventana de la estación de lectura")
     es.add_argument("--puerto-web", type=int, default=8750)
     es.add_argument("--sin-ventana", action="store_true")
-    gd = sub.add_parser("generar-demos", help="genera las 4 máquinas de demostración de la app")
+    gd = sub.add_parser("generar-demos", help="genera las máquinas de demostración de la app")
     gd.add_argument("--salida", default="../app/assets/demo")
     sp = sub.add_parser("subir-pendientes", help="sube las sesiones guardadas sin conexión")
     sp.add_argument("--carpeta", default="sesiones")

@@ -124,15 +124,18 @@ class FirebaseSetup:
         return json.loads(base64.b64decode(r.json()["configFileContents"])), "ok"
 
 
-def ensure_user(auth, email: str) -> tuple[str | None, bool]:
-    """Crea la cuenta si no existe. Devuelve (contraseña nueva o None, creada)."""
+def ensure_user(auth, email: str, display_name: str | None = None) -> tuple[str | None, bool]:
+    """Crea la cuenta si no existe. Devuelve (contraseña nueva o None, creada).
+
+    ``display_name`` es como la nombra la app («Usuario 1» / «Usuario 2»): la app nunca enseña el email."""
     password = secrets.token_urlsafe(9)
+    extra = {"display_name": display_name} if display_name else {}
     try:
         u = auth.get_user_by_email(email)
-        auth.update_user(u.uid, password=password, email_verified=True)
+        auth.update_user(u.uid, password=password, email_verified=True, **extra)
         return password, False
     except auth.UserNotFoundError:
-        auth.create_user(email=email, password=password, email_verified=True)
+        auth.create_user(email=email, password=password, email_verified=True, **extra)
         return password, True
 
 
@@ -193,7 +196,7 @@ def run_wizard(folder: Path = Path(".")) -> int:
     print(f"{OK} Clave de Firebase: {key.name}")
 
     # 2. Datos
-    cfg["operator"] = _ask("Tu nombre (aparece en los informes)", cfg.get("operator", ""))
+    cfg["operator"] = _ask("Tu nombre (aparece en los informes)", cfg.get("operator") or "Daniel")
     me = _ask("Tu email (Gmail desde el que se envían los informes)", cfg.get("smtp", {}).get("user", ""))
     mech = _ask("Email de tu mecánico", cfg.get("mechanic_email", ""))
     mech_name = _ask("Nombre de tu mecánico", cfg.get("mechanic_name", "mecánico"))
@@ -229,11 +232,11 @@ def run_wizard(folder: Path = Path(".")) -> int:
         pending.append("Authentication → Comenzar → Correo electrónico/contraseña → Habilitar")
 
     users = {}
-    for email, name in ((me, cfg["operator"] or "jefe"), (mech, mech_name)):
+    for n, (email, name) in enumerate(((me, cfg["operator"] or "Daniel"), (mech, mech_name)), 1):
         if not email:
             continue
         try:
-            pw, created = ensure_user(auth, email)
+            pw, created = ensure_user(auth, email, f"Usuario {n}")
             users[email] = (name, pw)
             print(f"{OK} Cuenta {'creada' if created else 'actualizada'}: {email}")
         except Exception as e:  # noqa: BLE001

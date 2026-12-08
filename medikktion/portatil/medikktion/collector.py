@@ -40,6 +40,7 @@ class MachineState:
         self.extra_evidence: list[dict] = []
         self.plate: dict = {}           # datos de la placa que escribe el usuario (opcionales)
         self.asking_price: float | None = None   # precio que piden (informe de compra)
+        self.show_prices: bool = True             # botón «Precios»: con o sin importes para este cliente
         self.trend: dict[str, dict] = {}
         self._last_trend = 0.0
         self.frames = 0
@@ -334,6 +335,7 @@ class MachineState:
                                            self.asking_price)
             return {
                 "updated_at": datetime.now(timezone.utc).isoformat(),
+                "show_prices": self.show_prices,
                 "health": health,
                 "usage": usage,
                 "pricing": self.pricing.describe(),

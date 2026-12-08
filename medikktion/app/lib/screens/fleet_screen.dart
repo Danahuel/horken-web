@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/app_config.dart';
 import '../data/repository.dart';
 import '../data/session.dart';
+import '../data/user.dart';
 import '../main.dart' show lightMode;
 import '../theme.dart';
 import '../widgets/brand.dart';
@@ -35,6 +36,8 @@ class FleetScreen extends StatelessWidget {
                   child: Row(children: [
                     const Wordmark(size: 13),
                     const Spacer(),
+                    Text(userLabel().toUpperCase(), style: label(context, size: 9.5, color: p.gold)),
+                    const SizedBox(width: 4),
                     IconButton(
                       tooltip: lightMode.value ? 'Grafito' : 'Porcelana',
                       icon: Icon(lightMode.value ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
@@ -72,7 +75,7 @@ class FleetScreen extends StatelessWidget {
                     Text('Flota', style: tx(context, 38, w: FontWeight.w200, h: 1.0)),
                     if (repo.isDemo) ...[
                       const SizedBox(height: 10),
-                      Text('Demostración con cuatro máquinas simuladas.', style: tx(context, 13.5, color: p.text3)),
+                      Text('Demostración con seis máquinas simuladas.', style: tx(context, 13.5, color: p.text3)),
                     ],
                   ]),
                 ),

@@ -1,8 +1,8 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../data/repository.dart';
 import '../data/session.dart';
+import '../data/user.dart';
 import '../theme.dart';
 import 'instruments.dart';
 
@@ -44,15 +44,12 @@ class _WorkOrderFormState extends State<_WorkOrderForm> {
       return;
     }
     setState(() => _busy = true);
-    String? who;
-    try {
-      who = FirebaseAuth.instance.currentUser?.email;
-    } catch (_) {}
+    final who = userLabel();
     await widget.repo.addWorkOrder(widget.s.id, {
       'code': widget.d['code'], 'name': widget.d['name'], 'cost_eur': cost,
       'labour_hours': _num(_hours.text), 'parts': _parts.text.trim(), 'notes': _notes.text.trim(),
       'estimate_min': widget.d['cost_min_eur'], 'estimate_max': widget.d['cost_max_eur'],
-      'machine': widget.s.title, 'serial': widget.s.machine['serial'], 'by': who ?? 'demostración',
+      'machine': widget.s.title, 'serial': widget.s.machine['serial'], 'by': who,
       'at': DateTime.now().toUtc().toIso8601String(),
     });
     if (!mounted) return;

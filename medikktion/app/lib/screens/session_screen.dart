@@ -58,6 +58,19 @@ class _SessionScreenState extends State<SessionScreen> {
             Text(s.model, style: tx(context, 20, w: FontWeight.w300)),
           ]),
           actions: [
+            IconButton(
+              tooltip: s.showPrices ? 'Quitar precios (este cliente)' : 'Poner precios',
+              icon: Icon(s.showPrices ? Icons.euro_rounded : Icons.money_off_rounded, size: 20,
+                  color: s.showPrices ? p.gold : p.text3),
+              onPressed: () async {
+                final show = !s.showPrices;   // se calcula antes: la sesión cambia al guardar
+                await widget.repo.setPrices(s.id, show);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(show
+                    ? 'Precios visibles en la app y en el informe.'
+                    : 'Precios ocultos: la app y el informe de esta lectura salen sin importes.')));
+              },
+            ),
             if (s.isRecording) Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: RecChip(s))),
             Padding(padding: const EdgeInsets.only(right: 18), child: Center(child: LinkStatus(s))),
           ],
@@ -143,7 +156,7 @@ class SummaryTab extends StatelessWidget {
         Expanded(child: _kpi(context, '${sum['ecus'] ?? 0}', 'Centralitas')),
       ]),
       const SizedBox(height: 10),
-      Panel(
+      if (s.showPrices) Panel(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -281,7 +294,7 @@ class SummaryTab extends StatelessWidget {
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text('faltan ${fmtNum(it['remaining_h'], decimals: 0)} h',
                         style: tx(context, 12.5, w: FontWeight.w500, color: it['soon'] == true ? p.warn : p.text2)),
-                    Text(euros(it['cost_min_eur'], it['cost_max_eur']), style: tx(context, 11.5, color: p.text3)),
+                    if (s.showPrices) Text(euros(it['cost_min_eur'], it['cost_max_eur']), style: tx(context, 11.5, color: p.text3)),
                   ]),
                 ]),
               ),
@@ -560,7 +573,7 @@ class _FaultsTabState extends State<FaultsTab> {
               style: tx(context, 14, color: p.text2))),
         ])),
       for (final d in list) ...[
-        _FaultCard(d: d, open: _open == _key(d), onTap: () => setState(() => _open = _open == _key(d) ? '' : _key(d)),
+        _FaultCard(d: d, money: widget.s.showPrices, open: _open == _key(d), onTap: () => setState(() => _open = _open == _key(d) ? '' : _key(d)),
             wo: widget.s.workOrderFor('${d['code']}'),
             onRegister: () => showWorkOrderSheet(context, widget.repo, widget.s, d)),
         const SizedBox(height: 10),
@@ -594,11 +607,12 @@ class _FaultsTabState extends State<FaultsTab> {
 
 class _FaultCard extends StatelessWidget {
   final Map<String, dynamic> d;
+  final bool money;
   final bool open;
   final VoidCallback onTap;
   final Map<String, dynamic>? wo;
   final VoidCallback onRegister;
-  const _FaultCard({required this.d, required this.open, required this.onTap, this.wo, required this.onRegister});
+  const _FaultCard({required this.d, this.money = true, required this.open, required this.onTap, this.wo, required this.onRegister});
 
   @override
   Widget build(BuildContext context) {
@@ -632,7 +646,7 @@ class _FaultCard extends StatelessWidget {
                     Text('${d['name']}', style: tx(context, 17, w: FontWeight.w400, h: 1.25)),
                     if (wo != null) Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text('REPARADA · ${eur(wo!['cost_eur'])}${wo!['labour_hours'] != null ? ' · ${fmtNum(wo!['labour_hours'])} h' : ''}',
+                      child: Text('REPARADA${money ? ' · ${eur(wo!['cost_eur'])}' : ''}${wo!['labour_hours'] != null ? ' · ${fmtNum(wo!['labour_hours'])} h' : ''}',
                           style: label(context, size: 9.5, color: p.ok)),
                     ),
                     const SizedBox(height: 4),
@@ -718,7 +732,7 @@ class _FaultCard extends StatelessWidget {
                 ]),
                 const SizedBox(height: 18),
               ],
-              Text('PIEZAS Y PRESUPUESTO', style: label(context, size: 9.5)),
+              Text(money ? 'PIEZAS Y PRESUPUESTO' : 'PIEZAS', style: label(context, size: 9.5)),
               const SizedBox(height: 8),
               if (parts.isEmpty) Text('No requiere sustitución de piezas.', style: tx(context, 13.5, color: p.text2)),
               for (final pt in parts) Container(
@@ -726,17 +740,17 @@ class _FaultCard extends StatelessWidget {
                 decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
                 child: Row(children: [
                   Expanded(child: Text('${pt['nombre']}', style: tx(context, 13.5))),
-                  Text(euros(pt['min'], pt['max']), style: tx(context, 13, w: FontWeight.w500)),
+                  if (money) Text(euros(pt['min'], pt['max']), style: tx(context, 13, w: FontWeight.w500)),
                 ]),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(children: [
                   Expanded(child: Text('Mano de obra · ${fmtNum(d['labour_hours'])} h'
-                      '${d['rate'] != null ? ' × ${fmtNum(d['rate'], decimals: 0)} €/h' : ''}', style: tx(context, 13, color: p.text2))),
+                      '${money && d['rate'] != null ? ' × ${fmtNum(d['rate'], decimals: 0)} €/h' : ''}', style: tx(context, 13, color: p.text2))),
                 ]),
               ),
-              Container(
+              if (money) Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(10)),
                 child: Column(children: [
@@ -985,6 +999,11 @@ class _PurchasePanel extends StatelessWidget {
       border: c.withValues(alpha: 0.45),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${b['label']}', style: tx(context, 16.5, w: FontWeight.w500, color: c, h: 1.3)),
+        if (!s.showPrices) ...[
+          if ((b['hidden_hours'] ?? 0) > 0) row('Horas ocultas', '${fmtNum(b['hidden_hours'], decimals: 0)} h'),
+          const SizedBox(height: 10),
+          Text('Precios ocultos para este cliente (botón € arriba).', style: tx(context, 11.5, color: p.text3)),
+        ] else ...[
         const SizedBox(height: 14),
         Text('COSTE PARA DEJARLA A PUNTO', style: label(context, size: 9)),
         const SizedBox(height: 6),
@@ -1005,6 +1024,7 @@ class _PurchasePanel extends StatelessWidget {
         const SizedBox(height: 12),
         Text('Tarifa ${fmtNum(s.pricing['rate'], decimals: 0)} €/h (${s.pricing['country_name'] ?? ''}) · márgenes de seguridad '
             'en piezas y horas · redondeado al alza.', style: tx(context, 11.5, color: p.text3, h: 1.5)),
+        ],
       ]),
     );
   }

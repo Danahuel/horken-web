@@ -1,7 +1,8 @@
 {
   "_instrucciones": "Copiar como config.json (no se sube a git). Ver medikktion/README.md",
   "firebase_credentials": "clave-servicio-firebase.json",
-  "operator": "Tu nombre",
+  "operator": "Daniel",
+  "mostrar_precios": true,
   "default_recipients": ["tu_correo@gmail.com"],
   "pais": "ES",
   "labour_rate": 75,

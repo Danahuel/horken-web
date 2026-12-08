@@ -107,6 +107,7 @@ function formData() {
     escenario: f.escenario.value, archivo: f.archivo.value, velocidad: segValue("velocidad"),
     clase: f.clase.value, ubicacion: f.ubicacion.value.trim(),
     grabar: $("#f-grabar").getAttribute("aria-pressed") === "true",
+    precios: $("#f-precios").getAttribute("aria-pressed") === "true",
   };
 }
 
@@ -132,6 +133,7 @@ function note(t) {
 function render() {
   if (firstLoad) {
     fillSelects();
+    $("#f-precios").setAttribute("aria-pressed", S.show_prices_default === false ? "false" : "true");
     firstLoad = false;
   } else if (!S.running) {
     fillRecordings();
@@ -230,6 +232,11 @@ function renderReading(s) {
     main.dataset.view = "reading";
     main.dataset.sid = s.session_id;
     main.innerHTML = readingSkeleton(s);
+    $("#prices-sw").onclick = () => {
+      const on = $("#prices-sw").getAttribute("aria-pressed") !== "true";
+      $("#prices-sw").setAttribute("aria-pressed", on ? "true" : "false");
+      api("/api/precios", { mostrar: on });
+    };
     $("#rec-sw").onclick = () => {
       const on = $("#rec-sw").getAttribute("aria-pressed") !== "true";
       api("/api/grabar", { activo: on });
@@ -297,8 +304,14 @@ function renderReading(s) {
     <div class="evid-row"><i style="background:${e.level === "ok" ? "var(--green)" : e.level === "alta" ? "var(--red)" : "var(--amber)"}"></i>
       <div><b>${esc(e.title)}</b><p>${esc(e.detail)}</p></div></div>`).join("");
 
+  const money = s.show_prices !== false;
   const b = s.purchase || {};
-  if (b.verdict) {
+  if (b.verdict && !money) {
+    $("#buy").innerHTML = `
+      <div class="buy-v" style="color:${{ comprar: "var(--green)", negociar: "var(--amber)", no_comprar: "var(--red)" }[b.verdict]}">${esc(b.label)}</div>
+      <div><span>HORAS OCULTAS</span><b>${b.hidden_hours ? num(b.hidden_hours, 0) + " h" : "ninguna"}</b></div>
+      <div><span>PRECIOS</span><b class="t-dim">ocultos para este cliente</b></div>`;
+  } else if (b.verdict) {
     const col = { comprar: "var(--green)", negociar: "var(--amber)", no_comprar: "var(--red)" }[b.verdict];
     $("#buy").innerHTML = `
       <div class="buy-v" style="color:${col}">${esc(b.label)}</div>
@@ -315,12 +328,14 @@ function renderReading(s) {
       <div class="s" style="background:${sevColor(d.severity, d.active)}"></div>
       <div><div class="c">${esc(d.code)} · ${KIND[d.kind] || (d.active ? "activa" : "histórica")} · ${esc(d.source_name)}</div>
         <div class="n">${esc(d.name)}</div><div class="f">${esc(d.fmi_text)}</div></div>
-      <div class="e">alt. ${num(d.cost_min_eur, 0)} €<br>orig. ${num(d.cost_max_eur, 0)} €<br><span style="color:var(--text3)">dif. ${d.difficulty}/5</span></div>
+      <div class="e">${money ? `alt. ${num(d.cost_min_eur, 0)} €<br>orig. ${num(d.cost_max_eur, 0)} €<br>` : ""}<span style="color:var(--text3)">dif. ${d.difficulty}/5</span></div>
     </div>`).join("") : `<p class="empty" style="padding:10px 0">Sin averías.</p>`;
 
   $("#ecus").innerHTML = s.ecus.map((e) => `<div class="ecu"><span class="a">${esc(e.address_hex)}</span>
     <span>${esc(e.name)}</span><span class="h">${e.engine_hours != null ? num(e.engine_hours) + " h" : ""}</span></div>`).join("");
 
+  $("#prices-sw").setAttribute("aria-pressed", money ? "true" : "false");
+  $("#prices-d").textContent = money ? "El informe y la app muestran los importes" : "Informe y app SIN importes (este cliente)";
   const rec = s.recording || {};
   $("#rec-sw").setAttribute("aria-pressed", rec.active ? "true" : "false");
   $("#rec-d").textContent = rec.active ? `${rec.file} · ${num(rec.frames, 0)} tramas · ${num(rec.mb, 2)} MB`
@@ -352,6 +367,8 @@ function readingSkeleton() {
     </div>
     <div class="sec-title" style="margin-top:28px">PRUEBA DE BOMBAS</div><div id="pump" class="pump"></div>
     <div class="actions">
+      <div class="act-rec"><div><div class="t">Precios</div><div class="d" id="prices-d"></div></div>
+        <button type="button" class="sw gold" id="prices-sw" aria-pressed="true"><i></i></button></div>
       <div class="act-rec"><div><div class="t">Grabación de tramas</div><div class="d" id="rec-d"></div></div>
         <button type="button" class="sw" id="rec-sw" aria-pressed="false"><i></i></button></div>
       <div><div class="act-mail"><input id="mail-to" placeholder="correo@ejemplo.com, otro@ejemplo.com">
@@ -384,6 +401,10 @@ $$("#modes button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
 $$(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) => (b.onclick = () => {
   seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
 })));
+$("#f-precios").onclick = (e) => {
+  const el = e.currentTarget;
+  el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
+};
 $("#f-grabar").onclick = (e) => {
   const el = e.currentTarget;
   el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
@@ -411,7 +432,7 @@ const SRC = { centralita: "centralita", manometro: "manómetro" };
 
 function pumpSig(s) {
   const t = s.pump_test;
-  return JSON.stringify([!!t, t && t.index, t && t.finished, t && t.steps.map((x) => x.readings), s.pressures?.available]);
+  return JSON.stringify([!!t, t && t.index, t && t.finished, t && t.steps.map((x) => x.readings), s.pressures?.available, s.show_prices]);
 }
 
 function renderPump(s) {
@@ -420,7 +441,7 @@ function renderPump(s) {
   const avail = !!(s.pressures && s.pressures.available);
   if (box.dataset.sig !== pumpSig(s)) {
     box.dataset.sig = pumpSig(s);
-    box.innerHTML = !t ? pumpStart(s, avail) : t.finished ? pumpResult(t) : pumpStep(t, avail);
+    box.innerHTML = !t ? pumpStart(s, avail) : t.finished ? pumpResult({ ...t, money: s.show_prices !== false }) : pumpStep(t, avail);
     wirePump(s);
   }
   // valores en vivo dentro del paso
@@ -495,7 +516,7 @@ function pumpResult(t) {
     ${r.faults.map((f) => `<div class="fault"><div class="s" style="background:${sevColor(f.severity, true)}"></div>
       <div><div class="c">${esc(f.code)} · prueba de bombas</div><div class="n">${esc(f.name)}</div><div class="f">${esc(f.fmi_text)}</div>
       <div class="f" style="margin-top:6px">${f.steps.map((x, i) => `${i + 1}. ${esc(x)}`).join("<br>")}</div></div>
-      <div class="e">alt. ${num(f.cost_min_eur, 0)} €<br>orig. ${num(f.cost_max_eur, 0)} €<br><span style="color:var(--text3)">dif. ${f.difficulty}/5</span></div></div>`).join("")}
+      <div class="e">${t.money ? `alt. ${num(f.cost_min_eur, 0)} €<br>orig. ${num(f.cost_max_eur, 0)} €<br>` : ""}<span style="color:var(--text3)">dif. ${f.difficulty}/5</span></div></div>`).join("")}
     <p class="pump-note">${esc(r.note)} ${t.spec_source === "manual" ? "" : "Referencias orientativas: confirmar con el manual de la máquina."}</p>
     <div class="pump-btns"><button class="ghost" id="p-again">Repetir prueba</button></div>`;
 }

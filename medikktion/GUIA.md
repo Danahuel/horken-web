@@ -30,12 +30,27 @@ te acompaño en cada uno. Si algo sale distinto a lo que pone aquí, mándame un
 El instalador deja un icono **Medikktion** en el escritorio (si no aparece: doble clic en `portatil\Medikktion.bat`).
 Se abre la **estación de lectura**: una ventana negra y amarilla con todo lo necesario.
 
-1. Arriba a la izquierda, pestaña **PRUEBA** → elige una máquina simulada.
+1. Arriba a la izquierda, pestaña **PRUEBA** → elige una máquina simulada (hay seis: Caterpillar 320,
+   Fuchs MHL350, Hamm H13i, Arjes VZ950, **Hammel VB 750 DK** y **Terex Ecotec TDS 820**).
 2. Botón amarillo **EMPEZAR LECTURA**. Verás la máquina, sus averías y los valores moviéndose.
 3. **PARAR LECTURA**: queda en el **Libro de lecturas** con su informe PDF.
 
 **Si esto funciona, el programa está bien instalado.** (El menú de texto `diagnostico.bat` sigue disponible
 como alternativa.)
+
+**Cuánto tarda una lectura:** con la máquina simulada, unos 4 segundos para tenerlo todo (identificación,
+horas de cada centralita, averías activas e históricas). En una máquina real calcula entre 10 y 30 segundos;
+los valores en vivo siguen actualizándose mientras la lectura esté abierta. La prueba de bombas son unos
+5-10 minutos más, porque depende del mecánico.
+
+### Precios: con o sin importes para cada cliente
+
+- **En el portátil**: interruptor **Precios en informe y app** antes de empezar, y el mismo interruptor
+  **Precios** abajo durante la lectura.
+- **En la app**: botón **€** arriba en la ficha de la máquina (tachado = sin precios).
+- Lo que elijas vale para esa lectura: el PDF, el email y las dos apps salen **sin ningún importe**
+  (averías, procedimientos, piezas y dificultad sí). Se puede cambiar en cualquier momento antes de enviar.
+- Si quieres que por defecto salgan siempre sin precios: en `config.json`, `"mostrar_precios": false`.
 
 ## Paso 4 · Crear el proyecto de Firebase (10 min)
 
@@ -77,6 +92,11 @@ consola de Firebase. Después vuelve a ejecutar la opción 6.
 - vuestra **contraseña**
 
 Comprueba todo con `diagnostico.bat` → opción **5 (Comprobar)**: todo en `[ OK ]`.
+
+> **En la app no aparece ningún email ni nombre:** tu cuenta se llama **Usuario 1** y la del mecánico
+> **Usuario 2** (las notas, fotos y reparaciones salen firmadas así). En el portátil y en los informes sale
+> **Daniel**. Si ya habías hecho este paso antes de esta versión, vuelve a ejecutar la opción 6 una vez:
+> pone esos nombres y publica las reglas nuevas (necesarias para el botón de precios).
 
 ## Paso 7 · Instalar la app en los móviles (5 min cada uno)
 

@@ -111,6 +111,53 @@ SCENARIOS = {
                           fuel_idle=6.0, fuel_max=58, ambient=15.5, start_coolant=88, start_hyd=72.0, start_oil=86,
                           tank_l=900, fuel_level=38.0, def_level=29.0, load_mean=0.72, cycle_s=12, seed=950),
     },
+    # Datos de fabricante (públicos): motor, potencia, régimen, peso y depósito. Lo que el fabricante no
+    # publica (temperaturas, presión de aceite, consumo exacto) son valores típicos de ese motor.
+    "hammel750": {
+        "placa": {"make": "Hammel", "model": "VB 750 DK", "serial": "SIM-VB750-1608", "year": 2016, "hours": 6851},
+        "descripcion": "Hammel VB 750 DK (trituradora primaria, Cat C13 353 kW / 480 CV a 1.800 rpm): "
+                       "horas correctas, filtro de partículas cargado",
+        "machine_class": "trituradora",
+        "ecus": {
+            0x00: {"component": "HAMMEL*VB750DK*SIM-VB750-1608*", "software": ["SIM-CAT-C13-ACERT-T4I"],
+                   "ecu_id": "SIM-C13*SIMADEM4*MOTOR*ECM*CATERPILLAR*",
+                   "hours": 6850.6, "revs": 6850.6 * 60 * 1540, "fuel": 6850.6 * 36.5,
+                   "dm19": [("SIM-CAL-C13-353KW", 0x6B11C0D4)],
+                   "idle_h": 1438.6, "idle_fuel": 1438.6 * 6.1, "cleared_min": 52000, "mil_min": 0,
+                   "dm1": [(3719, 16, 3)], "lamps": Lamps(amber_warning=1),
+                   "dm2": [(111, 17, 2), (3251, 0, 1)]},
+            0x17: {"component": "HAMMEL*VB750DK*SIM-VB750-1608*", "software": ["SIM-HAMMEL-SPS-4.2"],
+                   "hours": 6851.2, "dm1": [], "dm2": []},
+        },
+        "perfil": Perfil(rated_rpm=1800, idle_rpm=700, coolant_set=89, hyd_set=66.0, oil_p_rated=390, boost_max=235,
+                          fuel_idle=6.1, fuel_max=84, ambient=9.0, start_coolant=72, start_hyd=52.0, start_oil=70,
+                          tank_l=700, fuel_level=58.0, def_level=0.0, load_mean=0.6, cycle_s=16, seed=750),
+    },
+    "terex820": {
+        "placa": {"make": "Terex", "model": "TDS 820", "serial": "SIM-TDS820-2104", "year": 2021, "hours": 3920},
+        "descripcion": "Terex Ecotec TDS 820 (trituradora lenta, Scania DC13 331 kW, fase V, depósito 500 L): "
+                       "fallo de AdBlue con limitación de par",
+        "machine_class": "trituradora",
+        "ecus": {
+            0x00: {"component": "TEREX*TDS820*SIM-TDS820-2104*", "software": ["SIM-SCANIA-EMS-S8-2.11"],
+                   "ecu_id": "SIM-DC13*SIMEMS*MOTOR*EMS*SCANIA*",
+                   "hours": 3919.8, "revs": 3919.8 * 60 * 1560, "fuel": 3919.8 * 33.0,
+                   "dm19": [("SIM-CAL-DC13-331KW-V", 0x2E7F9A13)],
+                   "idle_h": 905.4, "idle_fuel": 905.4 * 6.4, "cleared_min": 7300, "mil_min": 240,
+                   "dm1": [(1569, 31, 3)], "lamps": Lamps(amber_warning=1),
+                   "dm2": [(1761, 18, 4)],
+                   "dm4": [{"spn": 1569, "fmi": 31, "occurrences": 3, "rpm": 1790, "coolant_c": 88, "load_pct": 71,
+                            "boost_kpa": 205, "speed_kmh": 0}]},
+            0x3D: {"software": ["SIM-SCANIA-SCR-1.07"], "dm1": [(4364, 18, 6), (5246, 0, 2)],
+                   "lamps": Lamps(mil=1, amber_warning=1), "dm2": [(1761, 17, 3)],
+                   "dm6": [(4364, 18, 6)], "dm28": [(4364, 18, 0)]},
+            0x17: {"component": "TEREX*TDS820*SIM-TDS820-2104*", "software": ["SIM-TEREX-ECOTEC-HMI-3.0"],
+                   "hours": 3920.3, "dm1": [], "dm2": []},
+        },
+        "perfil": Perfil(rated_rpm=1800, idle_rpm=750, coolant_set=86, hyd_set=63.5, oil_p_rated=420, boost_max=250,
+                          fuel_idle=6.4, fuel_max=79, ambient=12.0, start_coolant=69, start_hyd=50.0, start_oil=66,
+                          tank_l=500, fuel_level=41.0, def_level=6.8, load_mean=0.57, cycle_s=14, seed=820),
+    },
 }
 
 

@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/repository.dart';
 import '../data/session.dart';
+import '../data/user.dart';
 import '../theme.dart';
 import 'instruments.dart';
 
@@ -22,13 +22,7 @@ class JournalPanel extends StatefulWidget {
 class _JournalPanelState extends State<JournalPanel> {
   bool _busy = false;
 
-  String? get _who {
-    try {
-      return FirebaseAuth.instance.currentUser?.email;
-    } catch (_) {
-      return null;
-    }
-  }
+  String get _who => userLabel();
 
   Future<void> _photo(ImageSource src) async {
     final x = await ImagePicker().pickImage(source: src, maxWidth: 1280, maxHeight: 1280, imageQuality: 55);
@@ -45,14 +39,14 @@ class _JournalPanelState extends State<JournalPanel> {
     if (!mounted) return;
     final note = await _ask('Pie de foto (opcional)');
     await widget.repo.addJournal(widget.s.id, {'type': 'foto', 'image': base64Encode(bytes), 'text': note ?? '',
-      'by': _who ?? 'demostración'});
+      'by': _who});
     if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _note() async {
     final t = await _ask('Nota del taller', lines: 4);
     if (t == null || t.trim().isEmpty) return;
-    await widget.repo.addJournal(widget.s.id, {'type': 'nota', 'text': t.trim(), 'by': _who ?? 'demostración'});
+    await widget.repo.addJournal(widget.s.id, {'type': 'nota', 'text': t.trim(), 'by': _who});
   }
 
   Future<String?> _ask(String title, {int lines = 2}) {

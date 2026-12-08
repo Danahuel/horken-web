@@ -33,7 +33,7 @@ pause
 goto menu
 
 :demo
-echo Maquinas simuladas: cat320  fuchs  arjes  hamm
+echo Maquinas simuladas: cat320  fuchs  arjes  hamm  hammel750  terex820
 set /p esc=Cual [fuchs]: 
 if "%esc%"=="" set esc=fuchs
 py -m medikktion demo --escenario %esc% --segundos 120

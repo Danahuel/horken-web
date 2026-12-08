@@ -202,7 +202,7 @@ input::placeholder { color: #4d4a45; }
 .ecu .a { font-family: Plex, monospace; color: var(--yellow); font-size: 12px; }
 .ecu .h { font-family: Plex, monospace; color: var(--text2); font-size: 12px; }
 
-.actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 34px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line2); }
+.actions { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 34px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line2); }
 .act-rec { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .act-rec .t { font-size: 14px; }
 .act-rec .d { color: var(--text3); font-size: 12px; font-family: Plex, monospace; }
@@ -300,3 +300,6 @@ input::placeholder { color: #4d4a45; }
 .pump-cancel:hover { color: var(--red); }
 .pump-verdict { font-size: 20px; margin-bottom: 10px; }
 .pump-table { margin-bottom: 6px; }
+/* Interruptor de precios: dorado (no es una alarma como la grabación) */
+.sw.gold[aria-pressed="true"] { border-color: var(--yellow); }
+.sw.gold[aria-pressed="true"] i { background: var(--yellow); }

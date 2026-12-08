@@ -156,6 +156,11 @@ def _header(canvas, doc, snapshot):
     canvas.restoreState()
 
 
+def show_prices(snapshot: dict) -> bool:
+    """Precios visibles salvo que se hayan quitado para esta lectura (botón «Precios» en la estación o la app)."""
+    return snapshot.get("show_prices") is not False
+
+
 def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
     global _LANG
     _LANG = "en" if (lang or "").lower().startswith("en") else "es"
@@ -163,6 +168,7 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
     m, s, t = snapshot["machine"], snapshot["summary"], snapshot["tamper"]
     h = _health(snapshot)
     brand = (m.get("brand_name") or "").split(" (")[0]
+    money = show_prices(snapshot)     # el cliente puede recibir el informe sin importes
     el = []
 
     # Portada: máquina + índice de estado
@@ -186,14 +192,14 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
                               ("LINEBEFORE", (1, 0), (1, 0), 0.6, LINE), ("LEFTPADDING", (1, 0), (1, 0), 12)]))
     el += [head, Spacer(1, 10)]
 
-    kpis = [[Paragraph(_spaced(x), S_LABEL) for x in ("Averías activas", "Históricas", "Centralitas", "Coste estimado")],
+    kpis = [[Paragraph(_spaced(x), S_LABEL) for x in ("Averías activas", "Históricas", "Centralitas", "Coste estimado")[:4 if money else 3]],
             [Paragraph(str(s["active_dtcs"]), ParagraphStyle("k", fontName=F_LIGHT, fontSize=18, leading=22,
                                                              textColor=SEV.get(s["max_severity"], INK) if s["active_dtcs"] else OK)),
              Paragraph(str(s["history_dtcs"]), ParagraphStyle("k2", fontName=F_LIGHT, fontSize=18, leading=22)),
              Paragraph(str(s["ecus"]), ParagraphStyle("k3", fontName=F_LIGHT, fontSize=18, leading=22)),
              Paragraph(f"{_n(s['repair_cost_min_eur'], 0)} – {_n(s['repair_cost_max_eur'], 0)} €",
-                       ParagraphStyle("k4", fontName=F_LIGHT, fontSize=14, leading=22))]]
-    kt = Table(kpis, colWidths=[38 * mm, 34 * mm, 34 * mm, 70 * mm])
+                       ParagraphStyle("k4", fontName=F_LIGHT, fontSize=14, leading=22))][:4 if money else 3]]
+    kt = Table(kpis, colWidths=[38 * mm, 34 * mm, 34 * mm, 70 * mm] if money else [62 * mm, 57 * mm, 57 * mm])
     kt.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), PAPER2), ("TOPPADDING", (0, 0), (-1, 0), 8),
                             ("BOTTOMPADDING", (0, 1), (-1, 1), 8), ("LEFTPADDING", (0, 0), (-1, -1), 10),
                             ("LINEAFTER", (0, 0), (-2, -1), 0.6, colors.white)]))
@@ -212,22 +218,28 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
                 ["  · Averías pendientes (riesgo)", f"hasta {_n(buy['pending_risk_eur'], 0)} €"],
                 ["  · Servicio de entrada (mantenimiento)", f"{_n(buy['entry_service_min_eur'], 0)} – {_n(buy['entry_service_max_eur'], 0)} €"],
                 ["  · Desplazamiento y diagnóstico", f"{_n(buy['visit_eur'], 0)} €"]]
+        if not money:      # sin importes: solo el veredicto y, si las hay, las horas ocultas
+            rows = []
         if buy.get("hidden_hours"):
             rows.append(["Horas ocultas", f"{_n(buy['hidden_hours'], 0)} h × {_n(buy['eur_per_hour'], 1)} €/h = "
-                                          f"{_n(buy['hidden_hours_value_eur'], 0)} €"])
-        rows.append(["Rebaja recomendada", f"{_n(buy['recommended_discount_eur'], 0)} €"])
-        if buy.get("asking_price_eur"):
+                                          f"{_n(buy['hidden_hours_value_eur'], 0)} €" if money else
+                                          f"{_n(buy['hidden_hours'], 0)} h"])
+        if money:
+            rows.append(["Rebaja recomendada", f"{_n(buy['recommended_discount_eur'], 0)} €"])
+        if money and buy.get("asking_price_eur"):
             rows += [["Precio que piden", f"{_n(buy['asking_price_eur'], 0)} €"],
                      ["Oferta máxima recomendada", f"{_n(buy['max_offer_eur'], 0)} €"]]
         bt = Table([[Paragraph(("  · " if a.startswith("  ") else "") + _t(a.lstrip(" ·")), S_SMALL if a.startswith("  ") else S_BODY),
-                     Paragraph(f"<font name='{F_MED}'>{_t(b)}</font>", S_BODY)] for a, b in rows],
+                     Paragraph(f"<font name='{F_MED}'>{_t(b)}</font>", S_BODY)] for a, b in rows] or [["", ""]],
                    colWidths=[110 * mm, 66 * mm])
         bt.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                 ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                                 ("ALIGN", (1, 0), (1, -1), "RIGHT"),
-                                ("BACKGROUND", (0, len(rows) - (3 if buy.get('asking_price_eur') else 1)), (-1, -1), PAPER2)]))
-        el.append(bt)
-        if pr:
+                                ("BACKGROUND", (0, len(rows) - (3 if buy.get('asking_price_eur') else 1)), (-1, -1),
+                                 PAPER2 if money else colors.white)]))
+        if rows:
+            el.append(bt)
+        if pr and money:
             el.append(Spacer(1, 3))
             el.append(Paragraph(_t(
                 f"Tarifas aplicadas ({pr.get('country_name', '')}): {_n(pr.get('rate'), 0)} €/h de mano de obra, "
@@ -317,15 +329,15 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
     maint = snapshot.get("maintenance") or {}
     if maint.get("items"):
         el.append(_section(f"Mantenimiento según horas ({_n(maint['hours_basis'], 0)} h)"))
-        rows = [[Paragraph(_spaced(x), S_LABEL) for x in ("Operación", "Cada", "Próximo a", "Faltan", "Coste")]]
+        rows = [[Paragraph(_spaced(x), S_LABEL) for x in ("Operación", "Cada", "Próximo a", "Faltan", "Coste")[:5 if money else 4]]]
         for it in maint["items"]:
             from .report_en import MAINT_EN
             iname = MAINT_EN.get(it.get("id"), it["name"]) if _LANG == "en" else it["name"]
             rows.append([Paragraph(iname, S_SMALL), Paragraph(f"{_n(it['every_h'], 0)} h", S_SMALL),
                          Paragraph(f"{_n(it['next_due_h'], 0)} h", S_SMALL),
                          Paragraph(f"<font color='{'#B3741A' if it['soon'] else '#4C5159'}'>{_n(it['remaining_h'], 0)} h</font>", S_SMALL),
-                         Paragraph(f"{_n(it['cost_min_eur'], 0)} – {_n(it['cost_max_eur'], 0)} €", S_SMALL)])
-        mt = Table(rows, colWidths=[72 * mm, 22 * mm, 26 * mm, 22 * mm, 34 * mm], repeatRows=1)
+                         Paragraph(f"{_n(it['cost_min_eur'], 0)} – {_n(it['cost_max_eur'], 0)} €", S_SMALL)][:5 if money else 4])
+        mt = Table(rows, colWidths=[72 * mm, 22 * mm, 26 * mm, 22 * mm, 34 * mm][:5 if money else 4], repeatRows=1)
         mt.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                 ("TOPPADDING", (0, 0), (-1, -1), 3)]))
         el.append(mt)
@@ -362,13 +374,15 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
         el.append(Spacer(1, 4))
         el.append(Paragraph(_t(" ".join(n for n in notes if n)), S_SMALL))
         if res.get("faults"):
-            el.append(Paragraph(_t("Lo que sale de la prueba aparece en Averías con su procedimiento y coste."), S_SMALL))
+            el.append(Paragraph(_t("Lo que sale de la prueba aparece en Averías con su procedimiento y coste." if money else
+                                   "Lo que sale de la prueba aparece en Averías con su procedimiento."), S_SMALL))
 
     # Averías
     el.append(_section("Averías"))
     for d in snapshot["dtcs"]:
         sc = SEV[d["severity"]]
-        parts = "; ".join(f"{p['nombre']} ({_n(p['min'], 0)}–{_n(p['max'], 0)} €)" for p in d["parts"]) or _t("No requiere piezas")
+        parts = "; ".join(f"{p['nombre']} ({_n(p['min'], 0)}–{_n(p['max'], 0)} €)" if money else p["nombre"]
+                          for p in d["parts"]) or _t("No requiere piezas")
         from . import report_en as EN
         sev_txt = (EN.SEV_EN if _LANG == "en" else SEV_TXT)[d["severity"]]
         kind_txt = (EN.KIND_EN if _LANG == "en" else KIND_TXT).get(d.get("kind"), _t("ACTIVA") if d["active"] else _t("HISTÓRICA"))
@@ -393,9 +407,9 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
         rows.append([Paragraph(f"<font color='#8B9099'>{_t('Procedimiento:')}</font> "
                                + "  ".join(f"<b>{i + 1}</b>. {x}" for i, x in enumerate(d["steps"])), S_SMALL)])
         rows.append([Paragraph(f"<font color='#8B9099'>{_t('Piezas:')}</font> {parts} · <font color='#8B9099'>{_t('Mano de obra:')}</font> "
-                               f"{_n(d['labour_hours'])} h · <font color='#8B9099'>{_t('Dificultad:')}</font> {d['difficulty']}/5 · "
-                               f"<font name='{F_MED}' color='#A88445'>{_t('Recambio alternativo')} {_n(d['cost_min_eur'], 0)} € · "
-                               f"{_t('original')} {_n(d['cost_max_eur'], 0)} €</font>", S_SMALL)])
+                               f"{_n(d['labour_hours'])} h · <font color='#8B9099'>{_t('Dificultad:')}</font> {d['difficulty']}/5"
+                               + (f" · <font name='{F_MED}' color='#A88445'>{_t('Recambio alternativo')} {_n(d['cost_min_eur'], 0)} € · "
+                                  f"{_t('original')} {_n(d['cost_max_eur'], 0)} €</font>" if money else ""), S_SMALL)])
         tb = Table(rows, colWidths=[176 * mm])
         tb.setStyle(TableStyle([("LINEBEFORE", (0, 0), (0, -1), 2, sc if d["active"] else LINE),
                                 ("LEFTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 2.5),

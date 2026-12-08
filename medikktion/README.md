@@ -87,6 +87,8 @@ Diccionario: 98 SPN con procedimiento propio; con el diccionario oficial SAE J19
   AdBlue, DPF… con próximo vencimiento y coste.
 - **Informe de compra**: coste para dejarla a punto, horas ocultas valoradas (€/h según el tipo de máquina),
   rebaja recomendada y oferta máxima si se indica el precio que piden.
+- **Botón de precios** (portátil y app, por lectura): el informe PDF, el email y la app salen con o sin
+  importes. Por defecto con precios; `"mostrar_precios": false` en `config.json` para lo contrario.
 - **Historial por máquina**, **fotos y notas** del taller (también en el PDF) e **informe en inglés**
   (estructura, valoración, averías y FMI en inglés; procedimientos detallados en español).
 
@@ -120,9 +122,18 @@ python3 -m medikktion demo --escenario cat320 --segundos 20   # Caterpillar con 
 python3 -m medikktion demo --escenario arjes --segundos 20    # Arjes con centralita de otra máquina
 python3 -m medikktion demo --escenario hamm --segundos 20     # Hamm sin manipulación
 python3 -m medikktion demo --escenario fuchs --segundos 20    # Fuchs MHL: J1939 + controlador UDS
-python3 -m pytest -q                                           # 39 pruebas automáticas
+python3 -m medikktion demo --escenario hammel750 --segundos 20 # Hammel VB 750 DK (Cat C13): DPF cargado
+python3 -m medikktion demo --escenario terex820 --segundos 20  # Terex TDS 820 (Scania DC13): fallo AdBlue
+python3 -m pytest -q                                           # 64 pruebas automáticas
 ```
 En Windows usa `py` en lugar de `python3`, o directamente `diagnostico.bat` → opción 3.
+
+Las simulaciones de **Hammel VB 750 DK** y **Terex TDS 820** usan los datos publicados por el fabricante
+(Hammel: motor Caterpillar C13 de 480 CV ≈ 353 kW a 1.800 rpm, 20,8 t; Terex: Scania DC13 de 331 kW en fase V,
+depósito de 500 L, 27,5 t). Lo que el fabricante no publica (temperaturas, presión de aceite, consumo exacto,
+depósito de la Hammel) son valores típicos de ese motor. Los números de serie empiezan por `SIM` y las
+averías son inventadas para enseñar casos reales: DPF cargado en la Hammel, fallo de AdBlue con limitación de
+par en la Terex.
 Genera `sesiones/<id>.json` y `sesiones/<id>.pdf`.
 
 La app sin Firebase arranca en **modo demostración** con esos mismos datos:

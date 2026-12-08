@@ -142,7 +142,8 @@ class Controller:
                 conn = None
         return {
             "now": datetime.now().isoformat(timespec="seconds"),
-            "operator": cfg.get("operator", ""),
+            "operator": cfg.get("operator") or "Daniel",
+            "show_prices_default": cfg.get("mostrar_precios", True) is not False,
             "firebase": bool(cfg.get("firebase_credentials")),
             "gmail": bool(cfg.get("smtp", {}).get("password")),
             "recipients": cfg.get("default_recipients", []),
@@ -179,6 +180,7 @@ class Controller:
             marca=p.get("marca") or None, modelo=p.get("modelo") or None, serie_placa=p.get("serie_placa") or None,
             anio=p.get("anio") or None, horas_cuadro=p.get("horas_cuadro") or None, km_cuadro=p.get("km_cuadro") or None,
             km_viaje=float(p.get("km_viaje") or 0), precio=p.get("precio") or None,
+            sin_precios=p.get("precios") is False,
             escenario=p.get("escenario") or "cat320", velocidad=float(p.get("velocidad") or 1),
         )
         self.mode, self.started = mode, time.time()
@@ -273,6 +275,12 @@ class Controller:
         threading.Thread(target=self.hooks["report"], args=(to, lang), daemon=True).start()
         return {"ok": True}
 
+    def prices(self, show: bool) -> dict:
+        if "prices" not in self.hooks:
+            return {"ok": False, "error": "No hay lectura en curso."}
+        self.hooks["prices"](show)
+        return {"ok": True}
+
     def pump(self, p: dict) -> dict:
         if "pump" not in self.hooks:
             return {"ok": False, "error": "Empiece una lectura antes de la prueba de bombas."}
@@ -318,6 +326,7 @@ def _slim(snap: dict | None) -> dict | None:
                                                             "estimated_real_hours", "evidence")},
         "mods": snap.get("modifications", {}).get("findings", []), "usage": snap.get("usage", {}),
         "purchase": snap.get("purchase", {}), "pricing": snap.get("pricing", {}),
+        "show_prices": snap.get("show_prices", True),
         "lamps": snap.get("lamps", {}), "protocols": snap.get("protocols", []),
         "live": snap.get("live", {}), "recording": snap.get("recording"),
         "dtcs": [{k: d.get(k) for k in ("code", "name", "fmi_text", "severity", "active", "source_name", "cost_min_eur",
@@ -384,6 +393,7 @@ def make_handler(ctl: Controller):
                 "/api/informe": lambda: ctl.report(p.get("destinatarios") or [], p.get("idioma") or "es"),
                 "/api/comprobar": ctl.check,
                 "/api/bombas": lambda: ctl.pump(p),
+                "/api/precios": lambda: ctl.prices(bool(p.get("mostrar"))),
                 "/api/abrir": lambda: ctl.open_path(p.get("que", "sesiones"), p.get("nombre", "")),
             }
             if path not in routes:

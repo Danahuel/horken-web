@@ -48,7 +48,7 @@ class LocalSink:
     def close(self, snapshot: dict) -> None:
         self.publish({**snapshot, "status": "finished"})
 
-    def watch_report_requests(self, cb: Callable[[list[str]], None], on_record=None) -> None:
+    def watch_report_requests(self, cb: Callable[[list[str]], None], on_record=None, on_prices=None) -> None:
         pass  # sin app no hay peticiones remotas
 
     def report_done(self, to: list[str], ok: bool, error: str | None = None) -> None:
@@ -125,8 +125,8 @@ class FirestoreSink:
         ref.set({**data, "status": "finished", "created_at": self._created(data),
                  "server_updated_at": self.fs.SERVER_TIMESTAMP}, merge=True, timeout=self.TIMEOUT)
 
-    def watch_report_requests(self, cb: Callable[[list[str]], None], on_record=None) -> None:
-        """Escucha lo que pide la app: informe por email y grabar/parar la grabación."""
+    def watch_report_requests(self, cb: Callable[[list[str]], None], on_record=None, on_prices=None) -> None:
+        """Escucha lo que pide la app: informe por email, grabar/parar y poner/quitar precios."""
         lock = threading.Lock()
 
         def on_snap(docs, _changes, _ts):
@@ -143,6 +143,11 @@ class FirestoreSink:
                     with lock:
                         self.ref.update({"record_request.pending": False})
                         threading.Thread(target=on_record, args=(bool(rec.get("active")),), daemon=True).start()
+                pr = data.get("prices_request")
+                if on_prices and pr and pr.get("pending"):
+                    with lock:
+                        self.ref.update({"prices_request.pending": False})
+                        on_prices(bool(pr.get("show")))
         self._watch = self.ref.on_snapshot(on_snap)
 
     def journal(self) -> list[dict]:
@@ -315,9 +320,9 @@ class ResilientSink:
     def pending_count(self) -> int:
         return len(list(self.pending_dir.glob("*.json"))) if self.pending_dir.exists() else 0
 
-    def watch_report_requests(self, cb, on_record=None) -> None:
+    def watch_report_requests(self, cb, on_record=None, on_prices=None) -> None:
         try:
-            self.remote.watch_report_requests(cb, on_record)  # el listener de Firestore se reconecta solo
+            self.remote.watch_report_requests(cb, on_record, on_prices)  # el listener de Firestore se reconecta solo
         except Exception as e:  # noqa: BLE001
             log.warning("No se pudo escuchar peticiones de informe: %s", e)
 

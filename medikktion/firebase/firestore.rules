@@ -19,9 +19,9 @@ service cloud.firestore {
 
     match /sessions/{id} {
       allow read: if autorizado();
-      // Desde la app solo se pueden cambiar destinatarios, pedir el informe, grabar y registrar reparaciones.
+      // Desde la app solo se pueden cambiar destinatarios, pedir el informe, grabar, poner/quitar precios y registrar reparaciones.
       allow update: if autorizado()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recipients', 'report_request', 'record_request', 'work_orders', 'has_work_orders']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recipients', 'report_request', 'record_request', 'work_orders', 'has_work_orders', 'show_prices', 'prices_request']);
     }
   }
 }

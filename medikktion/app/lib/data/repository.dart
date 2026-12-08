@@ -19,6 +19,8 @@ abstract class SessionRepository {
   Future<void> addWorkOrder(String id, Map<String, dynamic> wo);
   /// Pide al portátil empezar o parar la grabación de tramas.
   Future<void> requestRecording(String id, bool active);
+  /// Poner o quitar los precios de esta lectura (también en el PDF que envía el portátil).
+  Future<void> setPrices(String id, bool show);
   bool get isDemo;
 }
 
@@ -69,6 +71,12 @@ class FirestoreRepository implements SessionRepository {
   Future<void> requestRecording(String id, bool active) => _col.doc(id).update({
         'record_request': {'pending': true, 'active': active, 'at': FieldValue.serverTimestamp()},
       });
+
+  @override
+  Future<void> setPrices(String id, bool show) => _col.doc(id).update({
+        'show_prices': show,
+        'prices_request': {'pending': true, 'show': show, 'at': FieldValue.serverTimestamp()},
+      });
 }
 
 /// Simulación de una medida en vivo a partir de su propio historial: sigue la
@@ -84,7 +92,7 @@ const _thermal = {'coolant_c', 'oil_temp_c', 'hyd_oil_temp_c', 'trans_oil_temp_c
 const _cyclic = {'rpm', 'boost_kpa', 'fuel_rate_lh', 'torque_pct', 'pump1_bar', 'pump2_bar'};
 
 class DemoRepository implements SessionRepository {
-  static const names = ['cat320', 'fuchs', 'arjes', 'hamm'];
+  static const names = ['cat320', 'fuchs', 'arjes', 'hamm', 'hammel750', 'terex820'];
   final _rnd = Random(42);
   final Map<String, Map<String, dynamic>> _data = {};
   final Map<String, Map<String, _Signal>> _sig = {};
@@ -259,6 +267,12 @@ class DemoRepository implements SessionRepository {
   Future<void> addWorkOrder(String id, Map<String, dynamic> wo) async {
     final j = _data[id]!;
     j['work_orders'] = [...((j['work_orders'] as List?) ?? []), wo];
+    _ctrl.add(null);
+  }
+
+  @override
+  Future<void> setPrices(String id, bool show) async {
+    _data[id]!['show_prices'] = show;
     _ctrl.add(null);
   }
 

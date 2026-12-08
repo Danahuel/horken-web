@@ -77,7 +77,9 @@ def test_tamper_history_rollback():
 
 @pytest.mark.parametrize("scenario,verdict,mods", [("cat320", "manipulado", "ok"),
                                                    ("hamm", "ok", "ok"),
-                                                   ("arjes", "manipulado", "alta")])
+                                                   ("arjes", "manipulado", "alta"),
+                                                   ("hammel750", "ok", "ok"),
+                                                   ("terex820", "ok", "ok")])
 def test_end_to_end_simulator(scenario, verdict, mods):
     ch = f"test-{scenario}"
     mbus, tbus = can.Bus(interface="virtual", channel=ch), can.Bus(interface="virtual", channel=ch)

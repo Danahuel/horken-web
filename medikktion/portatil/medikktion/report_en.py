@@ -151,6 +151,8 @@ PHRASES.update({
     "Referencias orientativas": "Indicative references", "confirmar con el manual de la máquina.": "confirm with the machine manual.",
     "Lo que sale de la prueba aparece en Averías con su procedimiento y coste.":
         "Findings from the test appear under Faults with procedure and cost.",
+    "Lo que sale de la prueba aparece en Averías con su procedimiento.":
+        "Findings from the test appear under Faults with their procedure.",
     "no llega a la presión de alivio": "does not reach relief pressure", "Prueba de presión:": "Pressure test:",
     "Las dos bombas se quedan bajas por igual": "Both pumps equally low", "Presión de reposo alta": "High standby pressure",
     "Presión de pilotaje baja": "Low pilot pressure", "por encima de lo normal": "above normal", "bar de": "bar of",
