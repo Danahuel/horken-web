@@ -43,6 +43,12 @@ horas de cada centralita, averías activas e históricas). En una máquina real 
 los valores en vivo siguen actualizándose mientras la lectura esté abierta. La prueba de bombas son unos
 5-10 minutos más, porque depende del mecánico.
 
+### A quién se envía el informe
+
+El informe sale siempre **desde tu correo de Hostinger**. El destinatario lo escribes tú en cada lectura:
+en el portátil, abajo, casilla **Email del cliente** → **Enviar informe** (o en la app, pestaña *Informe*).
+Puedes poner varios separados por comas. No hay destinatarios fijos.
+
 ### Precios: con o sin importes para cada cliente
 
 - **En el portátil**: interruptor **Precios en informe y app** antes de empezar, y el mismo interruptor
@@ -84,8 +90,8 @@ Doble clic en `diagnostico.bat` → opción **6 (Configurar)**. Te irá pregunta
 |---|---|
 | Ruta del archivo de clave | Arrastra el `.json` del paso 4 a la ventana y pulsa Enter |
 | Tu nombre | Como quieras que salga en los informes |
-| Tu email | Tu correo de Hostinger (`info@tudominio.com`) |
-| Email y nombre de tu mecánico | Los suyos |
+| Tu email | Tu correo de Hostinger (`info@tudominio.com`): es el **remitente** de los informes |
+| Email y nombre de tu mecánico | Los suyos (solo sirven para que él entre en la app como Usuario 2) |
 | Servidor y puerto | Pulsa Enter: ya viene `smtp.hostinger.com` y `465` |
 | Contraseña | La del buzón del paso 5 (no se ve al escribir, es normal) |
 | Tarifa €/h | Lo que cobra tu taller por hora (mínimo 75 en España, 120 en Alemania; por defecto 75) |

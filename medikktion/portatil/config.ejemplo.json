@@ -3,7 +3,7 @@
   "firebase_credentials": "clave-servicio-firebase.json",
   "operator": "Daniel",
   "mostrar_precios": true,
-  "default_recipients": ["tu_correo@gmail.com"],
+  "default_recipients": [],
   "pais": "ES",
   "labour_rate": 75,
   "eur_km": 1.0,

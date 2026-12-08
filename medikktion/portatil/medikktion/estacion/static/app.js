@@ -243,7 +243,7 @@ function renderReading(s) {
     };
     $("#mail-go").onclick = async () => {
       const to = $("#mail-to").value.split(/[,; ]+/).filter((x) => x.includes("@"));
-      if (!to.length) return note("Escriba al menos un correo.");
+      if (!to.length) return note("Escriba el email del cliente.");
       await api("/api/informe", { destinatarios: to, idioma: $("#mail-lang").value });
       note("Preparando el informe…");
     };
@@ -341,8 +341,6 @@ function renderReading(s) {
   $("#rec-d").textContent = rec.active ? `${rec.file} · ${num(rec.frames, 0)} tramas · ${num(rec.mb, 2)} MB`
     : (rec.file ? `Última: ${rec.file}` : "Guarda todo lo que circula por el bus (BLF)");
   renderPump(s);
-  const mt = $("#mail-to");
-  if (!mt.value && S.recipients.length && document.activeElement !== mt) mt.value = S.recipients.join(", ");
 }
 
 function readingSkeleton() {
@@ -371,7 +369,7 @@ function readingSkeleton() {
         <button type="button" class="sw gold" id="prices-sw" aria-pressed="true"><i></i></button></div>
       <div class="act-rec"><div><div class="t">Grabación de tramas</div><div class="d" id="rec-d"></div></div>
         <button type="button" class="sw" id="rec-sw" aria-pressed="false"><i></i></button></div>
-      <div><div class="act-mail"><input id="mail-to" placeholder="correo@ejemplo.com, otro@ejemplo.com">
+      <div><div class="act-mail"><input id="mail-to" placeholder="Email del cliente (varios: separados por comas)">
         <select id="mail-lang" style="width:86px"><option value="es">ES</option><option value="en">EN</option></select>
         <button id="mail-go">Enviar informe</button></div></div>
     </div>`;

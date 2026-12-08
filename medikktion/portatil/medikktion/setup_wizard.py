@@ -197,7 +197,7 @@ def run_wizard(folder: Path = Path(".")) -> int:
     old = cfg.get("smtp", {})
     me = _ask("Tu email desde el que se envían los informes (el de Hostinger, p. ej. info@tudominio.com)",
               old.get("user", ""))
-    mech = _ask("Email de tu mecánico", cfg.get("mechanic_email", ""))
+    mech = _ask("Email de tu mecánico (solo para que entre en la app como Usuario 2)", cfg.get("mechanic_email", ""))
     mech_name = _ask("Nombre de tu mecánico", cfg.get("mechanic_name", "mecánico"))
     prov = mailer.guess_provider(me)
     same = old.get("user") == me and old.get("host")
@@ -210,7 +210,7 @@ def run_wizard(folder: Path = Path(".")) -> int:
     pw = getpass.getpass("Escríbela (no se ve al escribir; Intro = dejar la que había): ")
     pw = (pw.replace(" ", "") if "gmail" in host else pw) or old.get("password", "")
     cfg.update({"mechanic_email": mech, "mechanic_name": mech_name,
-                "default_recipients": sorted({me, mech} - {""}),
+                "default_recipients": [],      # el email del cliente se escribe en cada informe
                 "pais": (_ask("País donde trabajas normalmente (ES = España, DE = Alemania)", cfg.get("pais", "ES")) or "ES").upper(),
                 "labour_rate": float(_ask("Tarifa de mano de obra €/h (mínimo 75 en España, 120 en Alemania)",
                                           str(cfg.get("labour_rate", 75)))),
