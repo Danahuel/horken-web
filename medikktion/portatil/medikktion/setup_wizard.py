@@ -13,6 +13,7 @@ Cada paso que no se pueda hacer automáticamente explica qué pulsar en la conso
 from __future__ import annotations
 
 import base64
+import re
 import getpass
 import json
 import secrets
@@ -31,7 +32,27 @@ OK, FAIL, WARN = "[ OK ]", "[FALLO]", "[ !! ]"
 
 def _ask(text: str, default: str = "") -> str:
     v = input(f"{text}{f' [{default}]' if default else ''}: ").strip()
+    # Lo que va entre corchetes es el valor por defecto: si alguien lo copia con corchetes, se quitan
+    v = v.strip("[]").strip()
     return v or default
+
+
+EMAIL_RE = re.compile(r"^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
+
+
+def clean_email(text: str) -> str:
+    return (text or "").strip().strip("[]<>\"' ").strip().lower()
+
+
+def _ask_email(text: str, default: str = "", optional: bool = False) -> str:
+    default = clean_email(default)
+    while True:
+        e = clean_email(_ask(text, default))
+        if not e and optional:
+            return ""
+        if EMAIL_RE.match(e):
+            return e
+        print(f"{FAIL} «{e}» no es un email válido. Escríbelo sin corchetes ni espacios, p. ej. info@tudominio.com")
 
 
 def _key_info(p: Path) -> dict | None:
@@ -200,6 +221,7 @@ Cuando se lea una máquina, aparecerá en la app en el momento.
 
 
 def run_wizard(folder: Path = Path(".")) -> int:
+    folder = Path(folder).resolve()
     print("\n=== MEDIKKTION · Puesta en marcha ===\n")
     cfg_path = folder / "config.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
@@ -249,11 +271,11 @@ def run_wizard(folder: Path = Path(".")) -> int:
     # 2. Datos
     cfg["operator"] = _ask("Tu nombre (aparece en los informes)", cfg.get("operator") or "Daniel")
     old = cfg.get("smtp", {})
-    me = _ask("Tu email desde el que se envían los informes (el de Hostinger, p. ej. info@tudominio.com)",
-              old.get("user", ""))
+    me = _ask_email("Tu email desde el que se envían los informes (el de Hostinger, p. ej. info@tudominio.com)",
+                    old.get("user", ""))
     print("La app del móvil la usáis como mucho dos personas: tú (Usuario 1) y, si quieres, tu mecánico (Usuario 2).")
     print("Su email NO recibe informes: solo sirve para crearle su entrada a la app. Si no lo necesitas, pulsa Intro.")
-    mech = _ask("Email del mecánico para la app (Intro = nadie)", cfg.get("mechanic_email", ""))
+    mech = _ask_email("Email del mecánico para la app (Intro = nadie)", cfg.get("mechanic_email", ""), optional=True)
     mech_name = _ask("Nombre del mecánico", cfg.get("mechanic_name", "mecánico")) if mech else ""
     prov = mailer.guess_provider(me)
     same = old.get("user") == me and old.get("host")
@@ -305,7 +327,12 @@ def run_wizard(folder: Path = Path(".")) -> int:
             print(f"{FAIL} No se pudo crear la cuenta {email}: {e}")
 
     rules = build_rules(sorted(users) or [e for e in (me, mech) if e])
-    (folder.parent / "firebase" / "firestore.rules.generadas").write_text(rules, encoding="utf-8")
+    try:
+        out_rules = folder.parent / "firebase" / "firestore.rules.generadas"
+        out_rules.parent.mkdir(parents=True, exist_ok=True)
+        out_rules.write_text(rules, encoding="utf-8")
+    except OSError:
+        pass   # solo es una copia para consultar; las reglas se publican igualmente
     ok, info = fs.deploy_rules(rules)
     print(f"{OK if ok else WARN} Reglas de seguridad {'publicadas' if ok else 'NO publicadas'}")
     if not ok:
@@ -355,6 +382,7 @@ def run_wizard(folder: Path = Path(".")) -> int:
 
 
 def check(folder: Path = Path(".")) -> int:
+    folder = Path(folder).resolve()
     """python -m medikktion comprobar: semáforo de todo el sistema."""
     import importlib
     import sys

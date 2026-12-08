@@ -48,3 +48,11 @@ def test_service_key_found_and_path_cleaned(tmp_path, monkeypatch):
     assert w.find_service_key(work) == key
     assert w.clean_path(f"& '{key}'") == str(key)
     assert w.clean_path(f'"{key}" ') == str(key)
+
+
+def test_email_brackets_are_removed(monkeypatch):
+    from medikktion import setup_wizard as w
+    answers = iter(["[medikktion@verdexiatrade.com]", "nada", " App@Verdexiatrade.com "])
+    monkeypatch.setattr("builtins.input", lambda *_: next(answers))
+    assert w._ask_email("Tu email") == "medikktion@verdexiatrade.com"
+    assert w._ask_email("Mecánico", optional=True) == "app@verdexiatrade.com"   # «nada» se rechaza y vuelve a preguntar
