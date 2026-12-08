@@ -381,3 +381,20 @@ def prune_local(folder: str | Path = "sesiones", max_days: int = 365, max_mb: fl
         freed += size
         total -= size
     return removed, round(freed / 1024 / 1024, 1)
+
+
+def delete_remote(credentials_path: str, ids: list[str]) -> int:
+    """Borra lecturas de Firestore (con sus fotos y notas). Devuelve cuántas se borraron."""
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.Certificate(credentials_path))
+    db = firestore.client()
+    n = 0
+    for sid in ids:
+        ref = db.collection("sessions").document(sid)
+        for d in ref.collection("bitacora").stream():
+            d.reference.delete()
+        ref.delete()
+        n += 1
+    return n

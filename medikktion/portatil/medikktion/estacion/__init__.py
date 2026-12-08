@@ -88,7 +88,7 @@ class Controller:
         except Exception:  # noqa: BLE001
             return []
 
-    def logbook(self, limit: int = 30) -> list[dict]:
+    def logbook(self, limit: int = 200) -> list[dict]:
         out = []
         folder = self.folder / "sesiones"
         if not folder.exists():
@@ -110,6 +110,37 @@ class Controller:
                 "simulated": d.get("simulated", False),
             })
         return out
+
+    def delete(self, ids: list[str]) -> dict:
+        """Borra lecturas del portátil (datos + PDF) y de la app (Firestore). No se puede borrar la que está en curso."""
+        folder = self.folder / "sesiones"
+        running = None
+        if self.thread and self.thread.is_alive():
+            running = (self.hooks.get("meta") or {}).get("session_id") or self.hooks.get("session_id")
+        ids = [Path(str(i)).name for i in ids if i and Path(str(i)).name != running]
+        if not ids:
+            return {"ok": False, "error": "No se puede borrar la lectura que está en curso."}
+        for sid in ids:
+            for f in (folder / f"{sid}.json", folder / f"{sid}.pdf", folder / f"{sid}-en.pdf",
+                      folder / "pendientes" / f"{sid}.json"):
+                with contextlib.suppress(OSError):
+                    f.unlink()
+        cfg = self.config()
+        cred = cfg.get("firebase_credentials")
+        if cred:
+            cred_path = Path(cred) if Path(cred).is_absolute() else self.folder / cred
+
+            def cloud():
+                try:
+                    from ..sinks import delete_remote
+                    n = delete_remote(str(cred_path), ids)
+                    self.lines.append({"t": datetime.now().strftime("%H:%M:%S"),
+                                       "text": f"Borradas {n} lectura(s) también de la app."})
+                except Exception as e:  # noqa: BLE001
+                    self.lines.append({"t": datetime.now().strftime("%H:%M:%S"),
+                                       "text": f"Borrado en el portátil; en la app no se pudo ({e})."})
+            threading.Thread(target=cloud, daemon=True).start()
+        return {"ok": True, "deleted": len(ids)}
 
     def recordings(self) -> list[dict]:
         folder = self.folder / "sesiones" / "grabaciones"
@@ -388,6 +419,7 @@ def make_handler(ctl: Controller):
                 "/api/bombas": lambda: ctl.pump(p),
                 "/api/precios": lambda: ctl.prices(bool(p.get("mostrar"))),
                 "/api/abrir": lambda: ctl.open_path(p.get("que", "sesiones"), p.get("nombre", "")),
+                "/api/borrar": lambda: ctl.delete(p.get("ids") or []),
             }
             if path not in routes:
                 return self._json({"ok": False, "error": "ruta desconocida"}, 404)

@@ -116,21 +116,20 @@ SCENARIOS = {
     "hammel750": {
         "placa": {"make": "Hammel", "model": "VB 750 DK", "serial": "SIM-VB750-1608", "year": 2016, "hours": 6851},
         "descripcion": "Hammel VB 750 DK (trituradora primaria, Cat C13 353 kW / 480 CV a 1.800 rpm): "
-                       "horas correctas, filtro de partículas cargado",
+                       "en perfecto estado, sin averías y con las horas correctas",
         "machine_class": "trituradora",
         "ecus": {
-            0x00: {"component": "HAMMEL*VB750DK*SIM-VB750-1608*", "software": ["SIM-CAT-C13-ACERT-T4I"],
+            0x00: {"component": "HAMMEL*VB 750 DK*SIM-VB750-1608*", "software": ["SIM-CAT-C13-ACERT-T4I"],
                    "ecu_id": "SIM-C13*SIMADEM4*MOTOR*ECM*CATERPILLAR*",
                    "hours": 6850.6, "revs": 6850.6 * 60 * 1540, "fuel": 6850.6 * 36.5,
                    "dm19": [("SIM-CAL-C13-353KW", 0x6B11C0D4)],
                    "idle_h": 1438.6, "idle_fuel": 1438.6 * 6.1, "cleared_min": 52000, "mil_min": 0,
-                   "dm1": [(3719, 16, 3)], "lamps": Lamps(amber_warning=1),
-                   "dm2": [(111, 17, 2), (3251, 0, 1)]},
-            0x17: {"component": "HAMMEL*VB750DK*SIM-VB750-1608*", "software": ["SIM-HAMMEL-SPS-4.2"],
+                   "dm1": [], "dm2": []},
+            0x17: {"component": "HAMMEL*VB 750 DK*SIM-VB750-1608*", "software": ["SIM-HAMMEL-SPS-4.2"],
                    "hours": 6851.2, "dm1": [], "dm2": []},
         },
         # Control de la trituradora: KWP2000 (centralita antigua), códigos propios del fabricante (inventados)
-        "kwp": [{"addr": 0x28, "dtcs": [(0x2145, 0xE0), (0x3102, 0x20)],
+        "kwp": [{"addr": 0x28, "dtcs": [],
                  "ident": {0x97: "Control trituradora", 0x91: "SIM-HW-SPS-07", 0x94: "SIM-SPS-4.2.11",
                            0x8C: "SIM-SPS-008812", 0x8A: "SIM-Steuerungstechnik"}}],
         # Mensaje propio del control: régimen del rotor, marcha/paro, inversión y temperatura de la reductora
@@ -139,6 +138,31 @@ SCENARIOS = {
         "perfil": Perfil(rated_rpm=1800, idle_rpm=700, coolant_set=89, hyd_set=66.0, oil_p_rated=390, boost_max=235,
                           fuel_idle=6.1, fuel_max=84, ambient=9.0, start_coolant=72, start_hyd=52.0, start_oil=70,
                           tank_l=700, fuel_level=58.0, def_level=0.0, load_mean=0.6, cycle_s=16, seed=750),
+    },
+    "vermeer4000": {
+        # Datos públicos de Vermeer: Cat C13B fase V 399,7 kW (536 CV), par máx. 2.450 Nm,
+        # depósito 757 L, consumo máximo 103 L/h. Nº de serie y software inventados.
+        "placa": {"make": "Vermeer", "model": "HG4000", "serial": "SIM-HG4000-0917", "year": 2021, "hours": 2486},
+        "descripcion": "Vermeer HG4000 (trituradora horizontal, Cat C13B fase V 399,7 kW / 536 CV, depósito 757 L): "
+                       "2 averías: filtro de partículas muy cargado y aceite hidráulico caliente",
+        "machine_class": "trituradora",
+        "ecus": {
+            0x00: {"component": "VERMEER*HG4000*SIM-HG4000-0917*", "software": ["SIM-CAT-C13B-A5E2-1.4"],
+                   "ecu_id": "SIM-C13B*SIMA5E2*MOTOR*ECM*CATERPILLAR*",
+                   "hours": 2485.7, "revs": 2485.7 * 60 * 1820, "fuel": 2485.7 * 48.0,
+                   "dm19": [("SIM-CAL-C13B-400KW", 0x4C2D19A8)],
+                   "idle_h": 412.3, "idle_fuel": 412.3 * 7.0, "cleared_min": 18400, "mil_min": 35,
+                   "dm1": [(3719, 16, 4)], "lamps": Lamps(amber_warning=1),
+                   "dm2": [(3719, 15, 2)],
+                   "dm4": [{"spn": 3719, "fmi": 16, "occurrences": 4, "rpm": 2080, "coolant_c": 93, "load_pct": 82,
+                            "boost_kpa": 238, "speed_kmh": 0}]},
+            0x3D: {"software": ["SIM-CAT-CEM-A5E2-2.0"], "dm1": [], "dm2": []},
+            0x17: {"component": "VERMEER*HG4000*SIM-HG4000-0917*", "software": ["SIM-VERMEER-SMARTGRIND-5.1"],
+                   "hours": 2486.1, "dm1": [(1638, 16, 2)], "lamps": Lamps(amber_warning=1), "dm2": []},
+        },
+        "perfil": Perfil(rated_rpm=2100, idle_rpm=800, coolant_set=93, hyd_set=84.0, oil_p_rated=410, boost_max=245,
+                          fuel_idle=7.0, fuel_max=103, ambient=10.0, start_coolant=74, start_hyd=63.0, start_oil=72,
+                          tank_l=757, fuel_level=63.0, def_level=54.0, load_mean=0.68, cycle_s=12, seed=4000),
     },
     "terex820": {
         "placa": {"make": "Terex", "model": "TDS 820", "serial": "SIM-TDS820-2104", "year": 2021, "hours": 3920},

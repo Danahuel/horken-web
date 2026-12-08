@@ -56,3 +56,12 @@ def test_email_brackets_are_removed(monkeypatch):
     monkeypatch.setattr("builtins.input", lambda *_: next(answers))
     assert w._ask_email("Tu email") == "medikktion@verdexiatrade.com"
     assert w._ask_email("Mecánico", optional=True) == "app@verdexiatrade.com"   # «nada» se rechaza y vuelve a preguntar
+
+
+def test_rules_owner_and_guest():
+    r = setup_wizard.build_rules(["yo@dominio.com"], ["prueba@dominio.com"])
+    tit, inv = r.index("function titular()"), r.index("function invitado()")
+    assert tit < r.index("'yo@dominio.com'") < inv < r.index("'prueba@dominio.com'")
+    assert "CORREO_DEL_MECANICO" not in r and "TU_CORREO" not in r
+    solo = setup_wizard.build_rules(["yo@dominio.com"], [])
+    assert "CORREO_DEL_MECANICO" not in solo and "email in [\n        ]" in solo

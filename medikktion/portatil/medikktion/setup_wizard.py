@@ -102,11 +102,22 @@ def app_code_from_google_services(gs: dict) -> str:
     return "MDK1:" + base64.urlsafe_b64encode(json.dumps(data, separators=(",", ":")).encode()).decode().rstrip("=")
 
 
-def build_rules(emails: list[str]) -> str:
-    text = RULES_TEMPLATE.read_text(encoding="utf-8") if RULES_TEMPLATE.exists() else ""
+def _fill(text: str, func: str, emails: list[str]) -> str:
+    """Sustituye la lista de correos de la función ``func`` de las reglas."""
+    i = text.index(f"function {func}()")
+    start = text.index("request.auth.token.email in [", i) + len("request.auth.token.email in [")
+    end = text.index("]", start)
     listing = ",\n          ".join(f"'{e}'" for e in emails)
-    start, end = text.index("request.auth.token.email in ["), text.index("];")
-    return text[:start] + "request.auth.token.email in [\n          " + listing + "\n        " + text[end:]
+    return text[:start] + ("\n          " + listing if listing else "") + "\n        " + text[end:]
+
+
+def build_rules(owners: list[str], guests: list[str] | None = None) -> str:
+    """Usuario 1 = ``owners`` (todo); Usuario 2 = ``guests`` (solo lecturas en directo).
+    Por compatibilidad, con una sola lista el primero es el titular y el resto invitados."""
+    if guests is None:
+        owners, guests = owners[:1], owners[1:]
+    text = RULES_TEMPLATE.read_text(encoding="utf-8") if RULES_TEMPLATE.exists() else ""
+    return _fill(_fill(text, "titular", owners), "invitado", guests)
 
 
 class FirebaseSetup:
@@ -326,7 +337,7 @@ def run_wizard(folder: Path = Path(".")) -> int:
         except Exception as e:  # noqa: BLE001
             print(f"{FAIL} No se pudo crear la cuenta {email}: {e}")
 
-    rules = build_rules(sorted(users) or [e for e in (me, mech) if e])
+    rules = build_rules([me], [mech] if mech else [])
     try:
         out_rules = folder.parent / "firebase" / "firestore.rules.generadas"
         out_rules.parent.mkdir(parents=True, exist_ok=True)

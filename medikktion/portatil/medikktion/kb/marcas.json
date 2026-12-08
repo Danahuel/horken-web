@@ -41,6 +41,16 @@
     "software_oficial": "Servicio técnico Hammel + Caterpillar ET para el motor",
     "notas": "Trituradoras primarias (VB 450/650/750/850/950) con motor Caterpillar (C9, C13 o C18 según modelo). Motor por J1939; el control de los ejes es propio de Hammel y se registra en bruto."
   },
+  "vermeer": {
+    "nombre": "Vermeer",
+    "alias": [
+      "VERMEER"
+    ],
+    "j1939": true,
+    "conector": "Deutsch 9 pines (motor Caterpillar por J1939)",
+    "software_oficial": "Servicio técnico Vermeer + Caterpillar ET para el motor",
+    "notas": "Trituradoras horizontales (HG4000, HG6000...) y de tambor con motor Caterpillar. Motor por J1939; el control de la máquina (SmartGrind, Vermeer Telematics) es propio y se registra en bruto."
+  },
   "deutz": {
     "nombre": "Deutz",
     "alias": [

@@ -75,7 +75,7 @@ class FleetScreen extends StatelessWidget {
                     Text('Flota', style: tx(context, 38, w: FontWeight.w200, h: 1.0)),
                     if (repo.isDemo) ...[
                       const SizedBox(height: 10),
-                      Text('Demostración con seis máquinas simuladas.', style: tx(context, 13.5, color: p.text3)),
+                      Text('Demostración con siete máquinas simuladas.', style: tx(context, 13.5, color: p.text3)),
                     ],
                   ]),
                 ),
@@ -107,8 +107,11 @@ class FleetScreen extends StatelessWidget {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
-                    child: Text('Sin diagnósticos todavía. Conecte el lector a la máquina e inicie la lectura '
-                        'en el portátil: aparecerá aquí al instante.', style: tx(context, 14, color: p.text2, h: 1.55)),
+                    child: Text(isOwner()
+                        ? 'Sin diagnósticos todavía. Conecte el lector a la máquina e inicie la lectura '
+                          'en el portátil: aparecerá aquí al instante.'
+                        : 'No hay ninguna lectura en directo ahora mismo. Cuando empiece una, aparecerá aquí al instante; '
+                          'al terminar, el informe llega por email.', style: tx(context, 14, color: p.text2, h: 1.55)),
                   ),
                 ),
               SliverList.separated(

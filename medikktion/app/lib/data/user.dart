@@ -12,3 +12,15 @@ String userLabel() {
     return 'Demostración';
   }
 }
+
+/// Usuario 1 (el titular) ve todo el historial y decide los precios.
+/// Usuario 2 solo ve las lecturas mientras están en directo; las reglas de Firebase lo hacen cumplir.
+bool isOwner() {
+  try {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return true; // demostración
+    return (u.displayName ?? '') != 'Usuario 2';
+  } catch (_) {
+    return true;
+  }
+}

@@ -1,27 +1,43 @@
 rules_version = '2';
-// Solo los correos de esta lista pueden ver y tocar los diagnósticos.
+// Usuario 1 (titular) ve todo y decide los precios.
+// Usuario 2 (mecánico o persona de prueba) solo ve una lectura MIENTRAS está en directo:
+// cuando el portátil la termina, deja de tener acceso y el resultado le llega por email.
 // El programa del portátil usa una clave de servicio (Admin SDK) y no pasa por estas reglas.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function autorizado() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in [
-          'TU_CORREO@gmail.com',
+    function conSesion() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function titular() {
+      return conSesion() && request.auth.token.email in [
+          'TU_CORREO@gmail.com'
+        ];
+    }
+    function invitado() {
+      return conSesion() && request.auth.token.email in [
           'CORREO_DEL_MECANICO@gmail.com'
         ];
     }
+    function enDirecto(id) {
+      return get(/databases/$(database)/documents/sessions/$(id)).data.status == 'live';
+    }
+    function cambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
 
-    // Fotos y notas del taller (subcolección): leer y añadir, nunca modificar ni borrar
+    // Fotos y notas del taller: leer y añadir, nunca modificar ni borrar
     match /sessions/{id}/bitacora/{entrada} {
-      allow read, create: if autorizado();
+      allow read, create: if titular() || (invitado() && enDirecto(id));
     }
 
     match /sessions/{id} {
-      allow read: if autorizado();
-      // Desde la app solo se pueden cambiar destinatarios, pedir el informe, grabar, poner/quitar precios y registrar reparaciones.
-      allow update: if autorizado()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recipients', 'report_request', 'record_request', 'work_orders', 'has_work_orders', 'show_prices', 'prices_request']);
+      allow read: if titular() || (invitado() && resource.data.status == 'live');
+      // Desde la app solo se pueden cambiar destinatarios, pedir el informe, grabar y registrar reparaciones.
+      // Los precios (show_prices / prices_request) solo los cambia el titular.
+      allow update: if (titular() && cambia(['recipients', 'report_request', 'record_request', 'work_orders',
+                                             'has_work_orders', 'show_prices', 'prices_request']))
+                    || (invitado() && resource.data.status == 'live'
+                        && cambia(['recipients', 'report_request', 'record_request', 'work_orders', 'has_work_orders']));
     }
   }
 }

@@ -198,13 +198,14 @@ function renderIdle() {
     <div class="idle-head">
       <div><p>${new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}</p>
         <h1>Libro de lecturas</h1></div>
-      <p>${book.length ? `${book.length} lecturas guardadas en este portátil` : ""}</p>
+      <p>${book.length ? `${book.length} lecturas guardadas en este portátil` : ""}
+        ${book.some((r) => r.simulated) ? `<br><a class="del-all" data-delsim>Borrar todas las pruebas</a>` : ""}</p>
     </div>
     ${last ? `<div class="banner"><b>ÚLTIMA LECTURA</b><span>${esc(last.machine.brand_name?.split(" (")[0] || "")} ${esc(last.machine.model || "")}
        · ${last.summary.active_dtcs} averías activas · índice ${last.health?.score ?? "—"} · ${esc(last.tamper.label || "")}</span></div>` : ""}
     ${book.length ? `
     <table class="book">
-      <thead><tr><th>Fecha</th><th>Máquina</th><th>Nº de serie</th><th>Lugar</th><th>Averías</th><th>Índice</th><th>Horómetro</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Máquina</th><th>Nº de serie</th><th>Lugar</th><th>Averías</th><th>Índice</th><th>Horómetro</th><th></th><th></th></tr></thead>
       <tbody>${book.map((r) => {
         const [vt, vc] = verdictTag(r.tamper);
         return `<tr>
@@ -215,11 +216,27 @@ function renderIdle() {
           <td class="num ${r.active ? "t-warn" : "t-ok"}">${r.active}</td>
           <td class="num ${healthCls(r.health)}">${r.health ?? "—"}</td>
           <td><span class="tag ${vc}">${vt}</span></td>
-          <td>${r.pdf ? `<a data-pdf="${esc(r.id)}.pdf">Informe PDF</a>` : ""}</td></tr>`;
+          <td>${r.pdf ? `<a data-pdf="${esc(r.id)}.pdf">Informe PDF</a>` : ""}</td>
+          <td><a class="del" data-rm="${esc(r.id)}" title="Borrar esta lectura">Borrar</a></td></tr>`;
       }).join("")}</tbody>
     </table>` : `<p class="empty">Todavía no hay lecturas en este portátil. Conecte el lector a la máquina, elija el lector y pulse
       <b>Empezar lectura</b>. Para ver cómo funciona sin máquina, use el modo <b>Prueba</b>.</p>`}`;
   $$("[data-pdf]", main).forEach((a) => (a.onclick = () => api("/api/abrir", { que: "pdf", nombre: a.dataset.pdf })));
+  const remove = async (ids, what) => {
+    if (!confirm(`¿Borrar ${what}?\n\nSe borra del portátil (datos e informe PDF) y de la app. No se puede deshacer.`)) return;
+    const r = await api("/api/borrar", { ids });
+    note(r && r.ok ? (r.deleted > 1 ? `Borradas ${r.deleted} lecturas.` : "Lectura borrada.") : (r && r.error) || "No se pudo borrar.");
+    main.dataset.sig = "";
+  };
+  $$("[data-rm]", main).forEach((a) => (a.onclick = () => {
+    const r = book.find((x) => x.id === a.dataset.rm);
+    remove([a.dataset.rm], r ? `la lectura de ${(r.brand + " " + r.model).trim()} del ${r.when}` : "esta lectura");
+  }));
+  const all = $("[data-delsim]", main);
+  if (all) all.onclick = () => {
+    const ids = book.filter((r) => r.simulated).map((r) => r.id);
+    remove(ids, `las ${ids.length} lecturas de prueba`);
+  };
 }
 
 function sig() {

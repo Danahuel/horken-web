@@ -303,3 +303,7 @@ input::placeholder { color: #4d4a45; }
 /* Interruptor de precios: dorado (no es una alarma como la grabación) */
 .sw.gold[aria-pressed="true"] { border-color: var(--yellow); }
 .sw.gold[aria-pressed="true"] i { background: var(--yellow); }
+.book a.del { color: var(--text3); }
+.book a.del:hover { color: var(--red); }
+.idle-head a.del-all { color: var(--text3); cursor: pointer; font-size: 12px; }
+.idle-head a.del-all:hover { color: var(--red); text-decoration: underline; }

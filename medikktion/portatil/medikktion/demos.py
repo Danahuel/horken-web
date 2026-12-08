@@ -25,6 +25,7 @@ DEMOS = {
     "hamm": ("Stuttgart · Autobahn A8, tramo 4", 25, False, "Control de flota"),
     "hammel750": ("Zaragoza · Gestor de residuos voluminosos", 16, False, "Revisión de compra"),
     "terex820": ("Murcia · Planta de compostaje", 12, False, "Avería: pierde potencia"),
+    "vermeer4000": ("Valladolid · Planta de biomasa", 15, False, "Avería: aviso en el cuadro"),
 }
 # País (tarifa), km de desplazamiento, precio que piden y lecturas anteriores de la misma máquina
 EXTRA = {
@@ -41,7 +42,10 @@ EXTRA = {
                            "labour_hours": 3.5, "parts": "Termostato + refrigerante", "notes": "Radiador limpiado",
                            "by": "mecánico", "at": "2025-11-04T09:12:00Z"}]},
     "arjes": {"pais": "ES", "km": 15, "precio": 210000, "historia": []},
-    "hammel750": {"pais": "ES", "km": 40, "precio": 185000, "historia": []},
+    "hammel750": {"pais": "ES", "km": 40, "precio": 185000,
+                  "historia": [{"date": "2025-10-02", "engine_hours": 6420.4, "active": 0, "health": 97, "location": "Zaragoza"}]},
+    "vermeer4000": {"pais": "ES", "km": 30, "precio": None,
+                    "historia": [{"date": "2025-07-08", "engine_hours": 2102.5, "active": 0, "health": 94, "location": "Valladolid"}]},
     "terex820": {"pais": "ES", "km": 25, "precio": None,
                  "historia": [{"date": "2025-06-17", "engine_hours": 3340.2, "active": 0, "health": 95, "location": "Murcia"}]},
     "hamm": {"pais": "DE", "km": 60, "precio": None,

@@ -122,8 +122,9 @@ python3 -m medikktion demo --escenario cat320 --segundos 20   # Caterpillar con 
 python3 -m medikktion demo --escenario arjes --segundos 20    # Arjes con centralita de otra máquina
 python3 -m medikktion demo --escenario hamm --segundos 20     # Hamm sin manipulación
 python3 -m medikktion demo --escenario fuchs --segundos 20    # Fuchs MHL: J1939 + controlador UDS
-python3 -m medikktion demo --escenario hammel750 --segundos 20 # Hammel VB 750 DK (Cat C13): DPF cargado
+python3 -m medikktion demo --escenario hammel750 --segundos 20 # Hammel VB 750 DK (Cat C13): perfecta, sin averías
 python3 -m medikktion demo --escenario terex820 --segundos 20  # Terex TDS 820 (Scania DC13): fallo AdBlue
+python3 -m medikktion demo --escenario vermeer4000 --segundos 20 # Vermeer HG4000 (Cat C13B fase V): DPF y aceite hidráulico
 python3 -m pytest -q                                           # 64 pruebas automáticas
 ```
 En Windows usa `py` en lugar de `python3`, o directamente `diagnostico.bat` → opción 3.

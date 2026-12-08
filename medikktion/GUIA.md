@@ -30,8 +30,9 @@ te acompaño en cada uno. Si algo sale distinto a lo que pone aquí, mándame un
 El instalador deja un icono **Medikktion** en el escritorio (si no aparece: doble clic en `portatil\Medikktion.bat`).
 Se abre la **estación de lectura**: una ventana negra y amarilla con todo lo necesario.
 
-1. Arriba a la izquierda, pestaña **PRUEBA** → elige una máquina simulada (hay seis: Caterpillar 320,
-   Fuchs MHL350, Hamm H13i, Arjes VZ950, **Hammel VB 750 DK** y **Terex Ecotec TDS 820**).
+1. Arriba a la izquierda, pestaña **PRUEBA** → elige una máquina simulada (hay siete: Caterpillar 320,
+   Fuchs MHL350, Hamm H13i, Arjes VZ950, **Hammel VB 750 DK** (perfecta, sin averías), **Terex Ecotec TDS 820**
+   y **Vermeer HG4000** (2 averías: filtro de partículas y aceite hidráulico caliente)).
 2. Botón amarillo **EMPEZAR LECTURA**. Verás la máquina, sus averías y los valores moviéndose.
 3. **PARAR LECTURA**: queda en el **Libro de lecturas** con su informe PDF.
 

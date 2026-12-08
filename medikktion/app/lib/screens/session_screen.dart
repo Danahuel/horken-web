@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/repository.dart';
 import '../data/session.dart';
+import '../data/user.dart';
 import '../theme.dart';
 import '../widgets/instruments.dart';
 import '../widgets/journal.dart';
@@ -23,12 +24,20 @@ class SessionScreen extends StatefulWidget {
 class _SessionScreenState extends State<SessionScreen> {
   Session? _s;
   StreamSubscription? _sub;
+  bool _ended = false; // Usuario 2: la lectura terminó y ya no tiene acceso
 
   @override
   void initState() {
     super.initState();
     _sub = widget.repo.session(widget.id).listen((s) {
-      if (s != null && mounted) setState(() => _s = s);
+      if (!mounted) return;
+      if (s != null && !isOwner() && !s.isLive) {
+        setState(() => _ended = true);
+      } else if (s != null) {
+        setState(() => _s = s);
+      }
+    }, onError: (_) {
+      if (mounted) setState(() => _ended = true);
     });
   }
 
@@ -42,6 +51,23 @@ class _SessionScreenState extends State<SessionScreen> {
   Widget build(BuildContext context) {
     final s = _s;
     final p = context.p;
+    if (_ended) {
+      return Scaffold(
+        appBar: AppBar(leading: IconButton(icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: p.text2),
+            onPressed: () => Navigator.pop(context))),
+        body: Center(child: Padding(
+          padding: const EdgeInsets.all(36),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.mark_email_read_outlined, size: 40, color: p.gold),
+            const SizedBox(height: 18),
+            Text('Lectura terminada', style: tx(context, 22, w: FontWeight.w300)),
+            const SizedBox(height: 10),
+            Text('El informe completo llega por email.', textAlign: TextAlign.center,
+                style: tx(context, 14, color: p.text2, h: 1.55)),
+          ]),
+        )),
+      );
+    }
     if (s == null) return const Scaffold(body: Center(child: CircularProgressIndicator(strokeWidth: 1.4)));
     final tabs = ['Resumen', 'Medidas', 'Averías', 'Centralitas', 'Informe'];
     return DefaultTabController(
@@ -58,7 +84,7 @@ class _SessionScreenState extends State<SessionScreen> {
             Text(s.model, style: tx(context, 20, w: FontWeight.w300)),
           ]),
           actions: [
-            IconButton(
+            if (isOwner()) IconButton(
               tooltip: s.showPrices ? 'Quitar precios (este cliente)' : 'Poner precios',
               icon: Icon(s.showPrices ? Icons.euro_rounded : Icons.money_off_rounded, size: 20,
                   color: s.showPrices ? p.gold : p.text3),

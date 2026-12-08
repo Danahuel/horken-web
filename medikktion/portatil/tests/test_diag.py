@@ -79,7 +79,8 @@ def test_tamper_history_rollback():
                                                    ("hamm", "ok", "ok"),
                                                    ("arjes", "manipulado", "alta"),
                                                    ("hammel750", "ok", "ok"),
-                                                   ("terex820", "ok", "ok")])
+                                                   ("terex820", "ok", "ok"),
+                                                   ("vermeer4000", "ok", "ok")])
 def test_end_to_end_simulator(scenario, verdict, mods):
     ch = f"test-{scenario}"
     mbus, tbus = can.Bus(interface="virtual", channel=ch), can.Bus(interface="virtual", channel=ch)

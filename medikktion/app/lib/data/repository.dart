@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'session.dart';
+import 'user.dart';
 
 abstract class SessionRepository {
   Stream<List<Session>> sessions();
@@ -32,11 +33,21 @@ class FirestoreRepository implements SessionRepository {
   bool get isDemo => false;
 
   @override
-  Stream<List<Session>> sessions() => _col
-      .orderBy('created_at', descending: true)
-      .limit(100)
-      .snapshots()
-      .map((q) => q.docs.map((d) => Session(d.id, d.data())).toList());
+  Stream<List<Session>> sessions() {
+    if (isOwner()) {
+      return _col
+          .orderBy('created_at', descending: true)
+          .limit(100)
+          .snapshots()
+          .map((q) => q.docs.map((d) => Session(d.id, d.data())).toList());
+    }
+    // Usuario 2: solo lo que está en directo ahora (las reglas no le dejan ver lo terminado)
+    return _col.where('status', isEqualTo: 'live').limit(50).snapshots().map((q) {
+      final l = q.docs.map((d) => Session(d.id, d.data())).toList();
+      l.sort((a, b) => (b.startedAt ?? DateTime(2000)).compareTo(a.startedAt ?? DateTime(2000)));
+      return l;
+    });
+  }
 
   @override
   Stream<Session?> session(String id) =>
@@ -92,7 +103,7 @@ const _thermal = {'coolant_c', 'oil_temp_c', 'hyd_oil_temp_c', 'trans_oil_temp_c
 const _cyclic = {'rpm', 'boost_kpa', 'fuel_rate_lh', 'torque_pct', 'pump1_bar', 'pump2_bar'};
 
 class DemoRepository implements SessionRepository {
-  static const names = ['cat320', 'fuchs', 'arjes', 'hamm', 'hammel750', 'terex820'];
+  static const names = ['cat320', 'fuchs', 'arjes', 'hamm', 'hammel750', 'terex820', 'vermeer4000'];
   final _rnd = Random(42);
   final Map<String, Map<String, dynamic>> _data = {};
   final Map<String, Map<String, _Signal>> _sig = {};
