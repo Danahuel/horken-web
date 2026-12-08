@@ -32,3 +32,19 @@ def test_smtp_hostinger_ssl_and_gmail_starttls():
         assert ssl.called and not plain.called
         mailer.connect({"host": "smtp.gmail.com", "port": 587, "user": "a@gmail.com", "password": "x"})
         assert plain.return_value.starttls.called
+
+
+def test_service_key_found_and_path_cleaned(tmp_path, monkeypatch):
+    import json as _json
+    from medikktion import setup_wizard as w
+    monkeypatch.setattr(w.Path, "home", staticmethod(lambda: tmp_path))
+    (tmp_path / "Downloads").mkdir()
+    key = tmp_path / "Downloads" / "medikktion-firebase-adminsdk-fbsvc-1a2b.json"
+    key.write_text(_json.dumps({"type": "service_account", "project_id": "medikktion", "private_key": "x",
+                                "client_email": "firebase-adminsdk-fbsvc@medikktion.iam.gserviceaccount.com"}))
+    (tmp_path / "Downloads" / "google-services.json").write_text("{}")
+    work = tmp_path / "portatil"
+    work.mkdir()
+    assert w.find_service_key(work) == key
+    assert w.clean_path(f"& '{key}'") == str(key)
+    assert w.clean_path(f'"{key}" ') == str(key)

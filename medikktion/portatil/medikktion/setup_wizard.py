@@ -34,15 +34,42 @@ def _ask(text: str, default: str = "") -> str:
     return v or default
 
 
-def find_service_key(folder: Path) -> Path | None:
-    for p in sorted(folder.glob("*.json")) + sorted((Path.home() / "Downloads").glob("*.json")):
-        try:
-            d = json.loads(p.read_text(encoding="utf-8"))
-        except Exception:  # noqa: BLE001
-            continue
-        if d.get("type") == "service_account" and "firebase" in d.get("client_email", ""):
-            return p
+def _key_info(p: Path) -> dict | None:
+    """Datos de una clave de servicio de Firebase, o None si el archivo no lo es."""
+    try:
+        d = json.loads(Path(p).read_text(encoding="utf-8-sig"))
+    except Exception:  # noqa: BLE001
+        return None
+    if isinstance(d, dict) and d.get("type") == "service_account" and d.get("private_key") and d.get("project_id"):
+        return d
     return None
+
+
+def _key_folders(folder: Path) -> list[Path]:
+    home = Path.home()
+    out = [folder, home / "Downloads", home / "Descargas", home / "Desktop", home / "Escritorio"]
+    out += [p / n for p in home.glob("OneDrive*") for n in ("Downloads", "Descargas", "Desktop", "Escritorio")]
+    return [f for f in out if f.is_dir()]
+
+
+def find_service_key(folder: Path) -> Path | None:
+    """La clave de servicio más reciente que haya en la carpeta, Descargas o Escritorio."""
+    found = []
+    for f in _key_folders(folder):
+        for p in f.glob("*.json*"):
+            if p.name == "clave-servicio-firebase.json" and f == folder:
+                continue
+            if _key_info(p):
+                found.append(p)
+    return max(found, key=lambda p: p.stat().st_mtime) if found else None
+
+
+def clean_path(text: str) -> str:
+    """Lo que deja Windows al arrastrar un archivo: comillas, «& '...'» de PowerShell, espacios."""
+    t = text.strip()
+    if t.startswith("& "):
+        t = t[2:].strip()
+    return t.strip().strip('"').strip("'").strip()
 
 
 def app_code_from_google_services(gs: dict) -> str:
@@ -180,17 +207,44 @@ def run_wizard(folder: Path = Path(".")) -> int:
 
     # 1. Clave de servicio
     key = folder / "clave-servicio-firebase.json"
-    if not key.exists():
-        found = find_service_key(folder)
-        hint = str(found) if found else ""
-        src = _ask("Ruta del archivo de clave de Firebase que descargaste (arrástralo aquí)", hint).strip('"')
-        if not src or not Path(src).exists():
-            print(f"{FAIL} No encuentro la clave. Firebase → ⚙ Configuración del proyecto → Cuentas de servicio → "
-                  "Generar nueva clave privada.")
-            return 1
-        shutil.copy(src, key)
+    current = _key_info(key) if key.exists() else None
+    newest = find_service_key(folder)
+    newest_info = _key_info(newest) if newest else None
+    if current and newest_info and newest_info["project_id"] != current["project_id"]:
+        print(f"{WARN} La clave guardada es del proyecto «{current['project_id']}» y en {newest.parent} hay otra "
+              f"más nueva del proyecto «{newest_info['project_id']}».")
+        if _ask("¿Usar la nueva? (s/n)", "s").lower().startswith("s"):
+            current = None
+    if not current:
+        if key.exists():
+            print(f"{WARN} La clave que había ({key.name}) no vale o es de otro proyecto: se cambia.")
+        while True:
+            hint = str(newest) if newest else ""
+            if newest:
+                print(f"Encontrada: {newest}")
+            src = clean_path(_ask("Ruta del archivo de clave de Firebase (Intro = la encontrada, o arrástralo aquí)",
+                                  hint))
+            if not src:
+                print(f"{FAIL} No encuentro ninguna clave. En Firebase: ⚙ Configuración del proyecto → "
+                      "Cuentas de servicio → Generar nueva clave privada. Luego vuelve a la opción 6.")
+                return 1
+            sp = Path(src)
+            if sp.is_dir():
+                cand = [p for p in sp.glob("*.json*") if _key_info(p)]
+                sp = max(cand, key=lambda p: p.stat().st_mtime) if cand else sp
+            if not sp.exists():
+                print(f"{FAIL} No existe: {sp}")
+            elif not _key_info(sp):
+                print(f"{FAIL} Ese archivo no es la clave de servicio. Tiene que ser el .json que se descarga con "
+                      "«Generar nueva clave privada» (no el google-services.json).")
+            else:
+                shutil.copy(sp, key)
+                break
+            if not _ask("¿Probar con otra ruta? (s/n)", "s").lower().startswith("s"):
+                return 1
+            newest = None
     cfg["firebase_credentials"] = key.name
-    print(f"{OK} Clave de Firebase: {key.name}")
+    print(f"{OK} Clave de Firebase: proyecto «{_key_info(key)['project_id']}»")
 
     # 2. Datos
     cfg["operator"] = _ask("Tu nombre (aparece en los informes)", cfg.get("operator") or "Daniel")
