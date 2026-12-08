@@ -251,8 +251,10 @@ def run_wizard(folder: Path = Path(".")) -> int:
     old = cfg.get("smtp", {})
     me = _ask("Tu email desde el que se envían los informes (el de Hostinger, p. ej. info@tudominio.com)",
               old.get("user", ""))
-    mech = _ask("Email de tu mecánico (solo para que entre en la app como Usuario 2)", cfg.get("mechanic_email", ""))
-    mech_name = _ask("Nombre de tu mecánico", cfg.get("mechanic_name", "mecánico"))
+    print("La app del móvil la usáis como mucho dos personas: tú (Usuario 1) y, si quieres, tu mecánico (Usuario 2).")
+    print("Su email NO recibe informes: solo sirve para crearle su entrada a la app. Si no lo necesitas, pulsa Intro.")
+    mech = _ask("Email del mecánico para la app (Intro = nadie)", cfg.get("mechanic_email", ""))
+    mech_name = _ask("Nombre del mecánico", cfg.get("mechanic_name", "mecánico")) if mech else ""
     prov = mailer.guess_provider(me)
     same = old.get("user") == me and old.get("host")
     host = _ask("Servidor de correo saliente (SMTP)", old["host"] if same else prov["host"])
@@ -302,7 +304,7 @@ def run_wizard(folder: Path = Path(".")) -> int:
         except Exception as e:  # noqa: BLE001
             print(f"{FAIL} No se pudo crear la cuenta {email}: {e}")
 
-    rules = build_rules(sorted(users) or [me, mech])
+    rules = build_rules(sorted(users) or [e for e in (me, mech) if e])
     (folder.parent / "firebase" / "firestore.rules.generadas").write_text(rules, encoding="utf-8")
     ok, info = fs.deploy_rules(rules)
     print(f"{OK if ok else WARN} Reglas de seguridad {'publicadas' if ok else 'NO publicadas'}")

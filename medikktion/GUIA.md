@@ -91,7 +91,7 @@ Doble clic en `diagnostico.bat` → opción **6 (Configurar)**. Te irá pregunta
 | Ruta del archivo de clave | Arrastra el `.json` del paso 4 a la ventana y pulsa Enter |
 | Tu nombre | Como quieras que salga en los informes |
 | Tu email | Tu correo de Hostinger (`info@tudominio.com`): es el **remitente** de los informes |
-| Email y nombre de tu mecánico | Los suyos (solo sirven para que él entre en la app como Usuario 2) |
+| Email del mecánico para la app | El suyo si quieres que use la app (Usuario 2); si no, Intro. **No recibe informes** |
 | Servidor y puerto | Pulsa Enter: ya viene `smtp.hostinger.com` y `465` |
 | Contraseña | La del buzón del paso 5 (no se ve al escribir, es normal) |
 | Tarifa €/h | Lo que cobra tu taller por hora (mínimo 75 en España, 120 en Alemania; por defecto 75) |
