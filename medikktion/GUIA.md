@@ -149,6 +149,50 @@ Comprueba todo con `diagnostico.bat` → opción **5 (Comprobar)**: todo en `[ O
 
 Para coches y furgonetas: lector **ELM327** (USB o Bluetooth) → opción **2**.
 
+### Lector WeAct USB2CANFD (o CANable) con enchufe de tornillos
+
+No necesita driver: aparece solo en **Lector**, en el grupo **Lectores USB**, como "WeAct / CANable · COM3"
+(el número puede cambiar).
+
+**Montaje, una sola vez (por números, sin colores):**
+
+| Tornillo del enchufe DB9 | Va a, en el WeAct |
+|---|---|
+| **7** | CAN-H |
+| **2** | CAN-L |
+| **3** | GND (masa) |
+| todos los demás | **vacíos** (nunca el 9: es la batería) |
+
+Antes de enchufar a una máquina, compruébalo con el medidor en modo pitido: punta en el pin 7 del DB9 y la otra
+en CAN-H del WeAct, debe pitar; igual con 2 y 3. Si el WeAct tiene interruptor o puente de **120 Ω**, quitado.
+
+**En la máquina:**
+
+1. Portátil **sin cargador**, máquina parada, llave en ON.
+2. Cable de la máquina (J1939 o CAT) al enchufe DB9 y al enchufe de diagnosis.
+3. Elige el WeAct en **Lector** y pulsa **Probar conexión**. Escucha sin enviar nada y te dice:
+   - ✔ Lector: Bien
+   - ✔ Máquina: Bien, y a qué velocidad habla (250 o 500)
+   - ✔ Centralitas: cuáles ha encontrado (Motor, Transmisión...)
+
+   Si sale ✖, debajo pone qué revisar, por orden.
+4. Pulsa **Empezar lectura**. **Solo escuchar** activado = no se envía ni una pregunta (para ir con
+   máximo cuidado; se lee menos, porque horas, software y averías guardadas hay que pedirlas).
+
+Si el WeAct no aparece, puede que tenga el firmware *candleLight*: hay que cargarle el firmware *slcan*
+con el ST-Link. Te guío cuando lo tengas.
+
+### Visita a un cliente con varias máquinas
+
+1. Escribe el **Cliente o visita** (por ejemplo "Planta de Juan") antes de leer la primera máquina. Déjalo
+   escrito para las siguientes.
+2. Lee cada máquina normalmente.
+3. Al terminar, en el **Libro de lecturas**: elige la visita en "Elegir una visita…" (marca todas sus
+   lecturas), escribe el email del cliente y pulsa **Enviar**. Le llega un **resumen de la planta** (las
+   máquinas ordenadas de la más urgente a la mejor) y el informe de cada una.
+
+También sirve para reenviar una sola lectura más tarde: márcala y **Enviar**.
+
 ---
 
 ### Grabar una máquina para analizarla después (pruebas reales)

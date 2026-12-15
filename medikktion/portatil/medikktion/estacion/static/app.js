@@ -59,16 +59,38 @@ async function poll() {
 }
 
 // ─────────────────────────────────────────── formulario
-function fillSelects() {
+let readersSig = "";
+function fillReaders() {
+  const sigNow = JSON.stringify([S.readers, S.adapters]);
+  if (sigNow === readersSig) return;
+  readersSig = sigNow;
   const lec = $("#f-lector");
-  lec.innerHTML = S.adapters.flatMap((a) => (a.devices.length ? a.devices : [{ id: 1, description: "" }]).map((d) =>
-    `<option value="${esc(a.api)}" data-dev="${d.id}">${esc(a.vendor)}${d.description ? " · " + esc(d.description) : ""}</option>`)).join("");
-  $("#no-lector").hidden = S.adapters.length > 0;
+  const cur = lec.value;
+  const simple = (S.readers || []).map((r) => `<option value="${esc(r.id)}" data-simple="1">${esc(r.nombre)}</option>`).join("");
+  const rp = S.adapters.flatMap((a) => (a.devices.length ? a.devices : [{ id: 1, description: "" }]).map((d) =>
+    `<option value="rp1210:${esc(a.api)}" data-dev="${d.id}">${esc(a.vendor)}${d.description ? " · " + esc(d.description) : ""}</option>`)).join("");
+  lec.innerHTML = (simple ? `<optgroup label="Lectores USB">${simple}</optgroup>` : "") +
+    (rp ? `<optgroup label="Lectores RP1210">${rp}</optgroup>` : "");
+  if (cur && [...lec.options].some((o) => o.value === cur)) lec.value = cur;
+  $("#no-lector").hidden = lec.options.length > 0;
+  readerChanged();
+}
+
+function readerChanged() {
+  const opt = $("#f-lector").selectedOptions[0];
+  const simple = !!(opt && opt.dataset.simple);
+  $("#simple-opts").hidden = !simple;
+  $("#rp-opts").hidden = simple;
+  $("#probe").hidden = true;
+}
+
+function fillSelects() {
+  fillReaders();
   $("#f-clase").innerHTML = Object.entries(S.classes).map(([k, v]) =>
     `<option value="${k}"${k === "generica" ? " selected" : ""}>${esc(v)}</option>`).join("");
   $("#f-escenario").innerHTML = Object.entries(S.scenarios).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
   fillRecordings();
-  if (!S.adapters.length && firstLoad) setMode("demo");
+  if (!S.adapters.length && !(S.readers || []).length && firstLoad) setMode("demo");
 }
 
 function fillRecordings() {
@@ -97,6 +119,9 @@ function formData() {
   return {
     modo: mode,
     lector: f.lector.value, dispositivo: opt ? opt.dataset.dev : 1,
+    bitrate: parseInt(segValue("bitrate")) || 0,
+    solo_escuchar: $("#f-escuchar").getAttribute("aria-pressed") === "true",
+    visita: f.visita.value.trim(),
     protocolo: segValue("protocolo"), sin_uds: segValue("uds") === "0",
     puerto: f.puerto.value.trim(),
     marca: f.marca.value.trim(), modelo: f.modelo.value.trim(), serie_placa: f.serie_placa.value.trim(),
@@ -137,6 +162,7 @@ function render() {
     firstLoad = false;
   } else if (!S.running) {
     fillRecordings();
+    fillReaders();
   }
   $("#operator").textContent = S.operator ? `Puesto de ${S.operator}` : "";
   const t = new Date();
@@ -204,13 +230,22 @@ function renderIdle() {
     ${last ? `<div class="banner"><b>ÚLTIMA LECTURA</b><span>${esc(last.machine.brand_name?.split(" (")[0] || "")} ${esc(last.machine.model || "")}
        · ${last.summary.active_dtcs} averías activas · índice ${last.health?.score ?? "—"} · ${esc(last.tamper.label || "")}</span></div>` : ""}
     ${book.length ? `
+    <div class="sendbar">
+      <span id="pick-n">Marque las lecturas que quiere enviar</span>
+      ${visits(book).length ? `<select id="pick-visit"><option value="">Elegir una visita…</option>
+        ${visits(book).map((v) => `<option>${esc(v)}</option>`).join("")}</select>` : ""}
+      <input id="send-to" placeholder="Email del cliente">
+      <select id="send-lang" style="width:70px"><option value="es">ES</option><option value="en">EN</option></select>
+      <button id="send-go">Enviar</button>
+    </div>
     <table class="book">
-      <thead><tr><th>Fecha</th><th>Máquina</th><th>Nº de serie</th><th>Lugar</th><th>Averías</th><th>Índice</th><th>Horómetro</th><th></th><th></th></tr></thead>
+      <thead><tr><th></th><th>Fecha</th><th>Máquina</th><th>Nº de serie</th><th>Lugar</th><th>Averías</th><th>Índice</th><th>Horómetro</th><th></th><th></th></tr></thead>
       <tbody>${book.map((r) => {
         const [vt, vc] = verdictTag(r.tamper);
         return `<tr>
+          <td><input type="checkbox" class="pick" data-id="${esc(r.id)}" aria-label="Elegir"></td>
           <td class="num">${esc(r.when)}</td>
-          <td class="m"><b>${esc(r.brand)} ${esc(r.model)}</b><span>${r.simulated ? "prueba" : ""}</span></td>
+          <td class="m"><b>${esc(r.brand)} ${esc(r.model)}</b><span>${[r.simulated ? "prueba" : "", r.visit].filter(Boolean).map(esc).join(" · ")}</span></td>
           <td class="num">${esc(r.serial)}</td>
           <td>${esc(r.location)}</td>
           <td class="num ${r.active ? "t-warn" : "t-ok"}">${r.active}</td>
@@ -232,12 +267,35 @@ function renderIdle() {
     const r = book.find((x) => x.id === a.dataset.rm);
     remove([a.dataset.rm], r ? `la lectura de ${(r.brand + " " + r.model).trim()} del ${r.when}` : "esta lectura");
   }));
+  const picked = () => $$(".pick", main).filter((c) => c.checked).map((c) => c.dataset.id);
+  const count = () => {
+    const n = picked().length;
+    $("#pick-n").textContent = n === 0 ? "Marque las lecturas que quiere enviar"
+      : n === 1 ? "1 lectura: se envía su informe" : `${n} lecturas: resumen de la visita + un informe por máquina`;
+  };
+  $$(".pick", main).forEach((c) => (c.onchange = count));
+  const pv = $("#pick-visit", main);
+  if (pv) pv.onchange = () => {
+    $$(".pick", main).forEach((c) => (c.checked = !!pv.value && book.find((r) => r.id === c.dataset.id)?.visit === pv.value));
+    count();
+  };
+  const sendGo = $("#send-go", main);
+  if (sendGo) sendGo.onclick = async () => {
+    const ids = picked();
+    if (!ids.length) return note("Marque al menos una lectura.");
+    const to = $("#send-to").value.split(/[,; ]+/).filter((x) => x.includes("@"));
+    if (!to.length) return note("Escriba el email del cliente.");
+    const r = await api("/api/enviar", { ids, destinatarios: to, idioma: $("#send-lang").value });
+    note(r.ok ? "Preparando y enviando…" : r.error);
+  };
   const all = $("[data-delsim]", main);
   if (all) all.onclick = () => {
     const ids = book.filter((r) => r.simulated).map((r) => r.id);
     remove(ids, `las ${ids.length} lecturas de prueba`);
   };
 }
+
+const visits = (book) => [...new Set(book.map((r) => r.visit).filter(Boolean))];
 
 function sig() {
   return JSON.stringify([S.logbook.map((r) => r.id), S.last && S.last.session_id]);
@@ -425,6 +483,30 @@ $("#f-grabar").onclick = (e) => {
   el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
 };
 $("#go").onclick = go;
+$("#f-lector").onchange = readerChanged;
+$("#f-escuchar").onclick = (e) => {
+  const el = e.currentTarget;
+  el.setAttribute("aria-pressed", el.getAttribute("aria-pressed") === "true" ? "false" : "true");
+};
+$("#btn-probe").onclick = async () => {
+  const box = $("#probe");
+  const btn = $("#btn-probe");
+  box.hidden = false;
+  box.innerHTML = `<p class="probe-wait">Escuchando a la máquina… (no se envía nada)</p>`;
+  btn.disabled = true;
+  let r;
+  try {
+    r = await api("/api/probar", { lector: $("#f-lector").value, bitrate: parseInt(segValue("bitrate")) || 0 });
+  } finally {
+    btn.disabled = false;
+  }
+  if (!r.ok && !r.pasos) { box.innerHTML = `<p class="probe-wait">${esc(r.error)}</p>`; return; }
+  const ICON = { ok: ["✔", "Bien"], fallo: ["✖", "Falla"], pendiente: ["…", "Espera"] };
+  box.innerHTML = r.pasos.map((p) => `<div class="pstep ${p.estado}"><span class="pi" title="${ICON[p.estado][1]}">${ICON[p.estado][0]}</span>
+      <div><b>${esc(p.titulo)}: ${ICON[p.estado][1]}</b><p>${esc(p.texto)}</p></div></div>`).join("") +
+    (r.consejos && r.consejos.length ? `<div class="ptips"><b>Revise, por orden:</b><ol>${r.consejos.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></div>` : "") +
+    (r.ok ? `<p class="probe-ok">Todo listo. Ya puede pulsar <b>Empezar lectura</b>.</p>` : "");
+};
 document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) go();
 });

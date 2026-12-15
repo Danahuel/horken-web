@@ -73,7 +73,7 @@ def _spaced(text: str, html: bool = True) -> str:
 
 
 def _section(title: str) -> Paragraph:
-    return Paragraph(f"—&nbsp;&nbsp;&nbsp;{_spaced(title)}", S_H2)
+    return Paragraph(_spaced(title), S_H2)
 
 
 def _health(snapshot: dict) -> dict:

@@ -45,10 +45,37 @@
         <fieldset data-for="maquina">
           <label><span class="n">01</span> Lector</label>
           <select name="lector" id="f-lector"></select>
-          <p class="hint" id="no-lector" hidden>Todavía no hay ningún lector en este portátil. Es normal si aún no lo
-            tienes: para probar, usa la pestaña <b>PRUEBA</b>. Cuando tengas el lector, instala su driver (viene con
-            él) y vuelve a abrir esta ventana: aparecerá aquí.</p>
-          <div class="row2">
+          <p class="hint" id="no-lector" hidden>No hay ningún lector enchufado. Enchufa el WeAct (o tu lector) al USB
+            y espera unos segundos: aparecerá aquí solo. Para probar sin máquina, usa la pestaña <b>PRUEBA</b>.</p>
+          <div id="simple-opts" hidden>
+            <label><span class="n">02</span> Velocidad</label>
+            <div class="seg" data-name="bitrate">
+              <button type="button" data-v="0" class="on">Buscarla sola</button>
+              <button type="button" data-v="250000">250</button>
+              <button type="button" data-v="500000">500</button>
+            </div>
+            <div class="switch">
+              <span>Solo escuchar <em class="hint-i">no envía ninguna pregunta a la máquina</em></span>
+              <button type="button" class="sw" id="f-escuchar" aria-pressed="false"><i></i></button>
+            </div>
+            <button type="button" class="ghost probe-btn" id="btn-probe">Probar conexión</button>
+            <div class="probe" id="probe" hidden></div>
+            <details class="wire">
+              <summary>Cómo conectar el lector (por números)</summary>
+              <ol>
+                <li>Enchufe de tornillos (DB9): solo se usan <b>3 tornillos</b>.</li>
+                <li>Tornillo <b>7</b> → CAN-H del lector.</li>
+                <li>Tornillo <b>2</b> → CAN-L del lector.</li>
+                <li>Tornillo <b>3</b> → GND (masa) del lector.</li>
+                <li>Los demás tornillos, <b>vacíos</b>. Nunca el 9: lleva la corriente de la batería.</li>
+                <li>Si el lector tiene interruptor o puente de <b>120 Ω</b>, quitado.</li>
+                <li>Portátil <b>sin cargador</b>, máquina parada, llave en ON.</li>
+                <li>Cable de la máquina al enchufe DB9, y el otro extremo al enchufe de diagnosis.</li>
+                <li>Pulse <b>Probar conexión</b>: si todo sale bien, empiece la lectura.</li>
+              </ol>
+            </details>
+          </div>
+          <div class="row2" id="rp-opts">
             <div>
               <label><span class="n">02</span> Protocolo</label>
               <div class="seg" data-name="protocolo">
@@ -92,6 +119,8 @@
         <fieldset data-for="maquina coche demo reproducir">
           <label data-hide="coche demo"><span class="n">·</span> Tipo de máquina</label>
           <select name="clase" id="f-clase" data-hide="coche demo"></select>
+          <label><span class="n">·</span> Cliente o visita</label>
+          <input name="visita" placeholder="p. ej. Planta de Juan (agrupa varias máquinas en un informe)">
           <label><span class="n">·</span> Lugar</label>
           <input name="ubicacion" placeholder="Ciudad · obra">
           <label><span class="n">·</span> Km de desplazamiento (solo ida)</label>

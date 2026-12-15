@@ -28,7 +28,7 @@ from pathlib import Path
 import can
 
 from .. import __main__ as cli
-from .. import analysis, hidraulica, simulator
+from .. import analysis, hidraulica, lectores, simulator
 
 log = logging.getLogger("medikktion.estacion")
 STATIC = Path(__file__).parent / "static"
@@ -73,6 +73,8 @@ class Controller:
         self.error: str | None = None
         self.last_result: dict | None = None
         self.last_seen = time.time()  # última vez que la ventana preguntó
+        self.probes: dict[str, int] = {}  # velocidad encontrada por la prueba de conexión, por lector
+        self.probe_busy = False
 
     # ------------------------------------------------------------------ info
     def config(self) -> dict:
@@ -88,6 +90,34 @@ class Controller:
         except Exception:  # noqa: BLE001
             return []
 
+    def simple_readers(self) -> list[dict]:
+        try:
+            return lectores.list_lectores()
+        except Exception:  # noqa: BLE001
+            return []
+
+    def probe(self, p: dict) -> dict:
+        """Prueba de conexión (semáforo) en modo escucha: no envía nada a la máquina."""
+        if self.thread and self.thread.is_alive():
+            return {"ok": False, "error": "Pare la lectura antes de probar la conexión."}
+        if self.probe_busy:
+            return {"ok": False, "error": "Ya se está probando."}
+        lector = p.get("lector") or ""
+        try:
+            tipo, canal = lectores.parse_id(lector)
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        if tipo == "rp1210":
+            return {"ok": False, "error": "Los lectores RP1210 buscan la velocidad solos al empezar la lectura."}
+        self.probe_busy = True
+        try:
+            r = lectores.probe(tipo, canal, int(p.get("bitrate") or 0) or None)
+        finally:
+            self.probe_busy = False
+        if r["ok"]:
+            self.probes[lector] = r["bitrate"]
+        return {"ok": True, **r}
+
     def logbook(self, limit: int = 200) -> list[dict]:
         out = []
         folder = self.folder / "sesiones"
@@ -102,7 +132,7 @@ class Controller:
             out.append({
                 "id": f.stem, "when": d.get("updated_at", "")[:16].replace("T", " "),
                 "brand": (m.get("brand_name") or "").split(" (")[0], "model": m.get("model") or "",
-                "serial": m.get("serial") or "", "location": d.get("location") or "",
+                "serial": m.get("serial") or "", "location": d.get("location") or "", "visit": d.get("visit") or "",
                 "active": d.get("summary", {}).get("active_dtcs", 0),
                 "health": (d.get("health") or {}).get("score"),
                 "tamper": d.get("tamper", {}).get("verdict"),
@@ -142,6 +172,60 @@ class Controller:
             threading.Thread(target=cloud, daemon=True).start()
         return {"ok": True, "deleted": len(ids)}
 
+    def send_saved(self, ids: list[str], to: list[str], lang: str = "es") -> dict:
+        """Envía por correo lecturas ya terminadas. Con varias, delante va el resumen de la visita."""
+        to = [t.strip() for t in to if t and "@" in t]
+        if not to:
+            return {"ok": False, "error": "Escriba el email del cliente."}
+        cfg = self.config()
+        if not (cfg.get("smtp") or {}).get("password"):
+            return {"ok": False, "error": "El correo no está configurado (asistente, opción 6)."}
+        folder = self.folder / "sesiones"
+        snaps = []
+        for sid in [Path(str(i)).name for i in ids if i]:
+            f = folder / f"{sid}.json"
+            if f.exists():
+                snaps.append((sid, json.loads(f.read_text(encoding="utf-8"))))
+        if not snaps:
+            return {"ok": False, "error": "No se encuentran esas lecturas."}
+        en = (lang or "").startswith("en")
+
+        def work():
+            stamp = datetime.now().strftime("%H:%M:%S")
+            try:
+                from .. import report
+                from ..mailer import send_files
+                files = []
+                for sid, d in snaps:
+                    pdf = folder / f"{sid}{'-en' if en else ''}.pdf"
+                    if not pdf.exists():
+                        report.build_pdf(d, pdf, lang="en" if en else "es")
+                    files.append(pdf)
+                if len(snaps) > 1:
+                    from ..report_visita import build_visit_pdf
+                    visit = next((d.get("visit") for _, d in snaps if d.get("visit")), "") or \
+                        next((d.get("location") for _, d in snaps if d.get("location")), "")
+                    name = "".join(c if c.isalnum() else "-" for c in (visit or "visita")).strip("-")[:40] or "visita"
+                    vpdf = folder / f"resumen-{name}-{datetime.now():%Y%m%d}{'-en' if en else ''}.pdf"
+                    build_visit_pdf([d for _, d in snaps], vpdf, visit, lang="en" if en else "es")
+                    files.insert(0, vpdf)
+                    subject = (f"[Medikktion] {'Visit' if en else 'Visita'}: {visit or ''} · "
+                               f"{len(snaps)} {'machines' if en else 'máquinas'}")
+                    body = ("Attached: the visit summary and one report per machine." if en else
+                            "Adjunto el resumen de la visita y un informe por cada máquina.")
+                else:
+                    d = snaps[0][1]
+                    m = d.get("machine", {})
+                    subject = (f"[Medikktion] {(m.get('brand_name') or '').split(' (')[0]} {m.get('model') or ''} "
+                               f"{m.get('serial') or ''}").strip()
+                    body = "Attached: the machine report." if en else "Adjunto el informe de la máquina."
+                send_files(cfg["smtp"], to, subject, body, files)
+                self.lines.append({"t": stamp, "text": f"Enviado a {', '.join(to)} ({len(files)} PDF)."})
+            except Exception as e:  # noqa: BLE001
+                self.lines.append({"t": stamp, "text": f"ERROR: no se pudo enviar ({e})."})
+        threading.Thread(target=work, daemon=True).start()
+        return {"ok": True}
+
     def recordings(self) -> list[dict]:
         folder = self.folder / "sesiones" / "grabaciones"
         if not folder.exists():
@@ -180,6 +264,7 @@ class Controller:
             "recipients": cfg.get("default_recipients", []),
             "platform": sys.platform,
             "adapters": self.adapters(),
+            "readers": self.simple_readers(),
             "classes": {k: v[0] for k, v in analysis.MACHINE_CLASSES.items()},
             "scenarios": {k: v["descripcion"] for k, v in simulator.SCENARIOS.items()},
             "running": running, "mode": self.mode if running else None,
@@ -203,7 +288,7 @@ class Controller:
         self.hooks, self.error, self.status, self.last_result = {}, None, {}, None
         mode = p.get("modo", "maquina")
         args = argparse.Namespace(
-            config=None, clase=p.get("clase") or "generica", segundos=0, intervalo=2.0,
+            config=None, clase=p.get("clase") or "generica", segundos=0, intervalo=2.0, visita=p.get("visita") or "",
             carpeta=str(self.folder / "sesiones"), operador="", ubicacion=p.get("ubicacion", ""),
             email=None, local=False, dbc=None, sin_uds=bool(p.get("sin_uds")), grabar=bool(p.get("grabar")),
             dispositivo=int(p.get("dispositivo") or 1), protocolo=p.get("protocolo") or "CAN",
@@ -211,7 +296,7 @@ class Controller:
             marca=p.get("marca") or None, modelo=p.get("modelo") or None, serie_placa=p.get("serie_placa") or None,
             anio=p.get("anio") or None, horas_cuadro=p.get("horas_cuadro") or None, km_cuadro=p.get("km_cuadro") or None,
             km_viaje=float(p.get("km_viaje") or 0), precio=p.get("precio") or None,
-            sin_precios=p.get("precios") is False,
+            sin_precios=p.get("precios") is False, solo_escuchar=bool(p.get("solo_escuchar")),
             escenario=p.get("escenario") or "cat320", velocidad=float(p.get("velocidad") or 1),
         )
         self.mode, self.started = mode, time.time()
@@ -265,10 +350,29 @@ class Controller:
                         raise RuntimeError("No hay conexión con el ELM327. Revise el puerto y que el contacto esté dado.")
                     self.last_result = cli.run(None, cfg, args, car=conn, stop=self.stop_ev, hooks=self.hooks)
                 else:
-                    from ..rp1210 import RP1210Bus
-                    lector = p.get("lector")
+                    lector = p.get("lector") or ""
                     if not lector:
                         raise RuntimeError("Elija el lector.")
+                    tipo, canal = lectores.parse_id(lector) if ":" in lector else ("rp1210", lector)
+                    if tipo != "rp1210":
+                        br = args.bitrate or self.probes.get(lector)
+                        if not br:
+                            print("Buscando la velocidad de la máquina en modo escucha (no se envía nada)...")
+                            pr = lectores.probe(tipo, canal)
+                            if not pr["ok"]:
+                                fallo = next((x["texto"] for x in pr["pasos"] if x["estado"] == "fallo"), "")
+                                raise RuntimeError(f"{fallo} Pulse «Probar conexión» para ver qué revisar.")
+                            br = pr["bitrate"]
+                            self.probes[lector] = br
+                        bus = lectores.open_bus(tipo, canal, br, listen_only=args.solo_escuchar)
+                        buses.append(bus)
+                        print(f"Lector {canal} conectado a {br // 1000} kbit/s"
+                              f"{' (solo escuchar)' if args.solo_escuchar else ''}")
+                        self.last_result = cli.run(bus, cfg, args, stop=self.stop_ev, hooks=self.hooks)
+                        print("Lectura terminada.")
+                        return
+                    from ..rp1210 import RP1210Bus
+                    lector = canal
                     bus = RP1210Bus(lector, device_id=args.dispositivo, protocol=args.protocolo, bitrate=args.bitrate)
                     buses.append(bus)
                     print(f"Lector {lector} conectado ({args.protocolo})")
@@ -420,6 +524,9 @@ def make_handler(ctl: Controller):
                 "/api/precios": lambda: ctl.prices(bool(p.get("mostrar"))),
                 "/api/abrir": lambda: ctl.open_path(p.get("que", "sesiones"), p.get("nombre", "")),
                 "/api/borrar": lambda: ctl.delete(p.get("ids") or []),
+                "/api/probar": lambda: ctl.probe(p),
+                "/api/enviar": lambda: ctl.send_saved(p.get("ids") or [], p.get("destinatarios") or [],
+                                                      p.get("idioma") or "es"),
             }
             if path not in routes:
                 return self._json({"ok": False, "error": "ruta desconocida"}, 404)

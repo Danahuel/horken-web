@@ -307,3 +307,29 @@ input::placeholder { color: #4d4a45; }
 .book a.del:hover { color: var(--red); }
 .idle-head a.del-all { color: var(--text3); cursor: pointer; font-size: 12px; }
 .idle-head a.del-all:hover { color: var(--red); text-decoration: underline; }
+
+/* Lector USB: prueba de conexión (sin depender de colores: icono + palabra) */
+.probe-btn { width: 100%; margin: 10px 0 4px; }
+.probe { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 6px; }
+.probe-wait, .probe-ok { margin: 4px 0; font-size: 12.5px; }
+.probe-ok { font-weight: 600; }
+.pstep { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pstep:last-of-type { border-bottom: 0; }
+.pstep .pi { flex: 0 0 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px;
+  font-weight: 700; border: 2px solid currentColor; }
+.pstep.ok .pi { color: var(--green); }
+.pstep.fallo .pi { color: var(--red); border-style: dashed; }
+.pstep.pendiente .pi { color: var(--text3); }
+.pstep b { font-size: 12.5px; }
+.pstep p { margin: 2px 0 0; font-size: 12px; color: var(--text2); }
+.ptips { margin-top: 8px; font-size: 12px; }
+.ptips ol { margin: 4px 0 0 18px; padding: 0; }
+.wire { margin-top: 8px; font-size: 12px; }
+.wire summary { cursor: pointer; font-weight: 600; }
+.wire ol { margin: 6px 0 0 18px; padding: 0; line-height: 1.55; }
+.hint-i { display: block; font-style: normal; font-size: 11px; color: var(--text3); }
+/* Libro: enviar lecturas */
+.sendbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.sendbar #pick-n { flex: 1 1 220px; font-size: 12.5px; color: var(--text2); }
+.sendbar input { flex: 1 1 200px; }
+.book input.pick { width: 16px; height: 16px; }

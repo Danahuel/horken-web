@@ -500,14 +500,17 @@ class DiagnosticSession:
     compartir el mismo adaptador a la vez.
     """
 
-    def __init__(self, bus: can.BusABC, state: MachineState, tool_address: int = 0xF9):
+    def __init__(self, bus: can.BusABC, state: MachineState, tool_address: int = 0xF9, listen_only: bool = False):
         # Candado de solo lectura: nada que no sea una pregunta sale al bus
         self.bus, self.state, self.addr = seguridad.guard(bus), state, tool_address
+        self.listen_only = listen_only   # «solo escuchar»: no sale nada, ni preguntas
         self.state.tp.send = self._send
         self.state.tp.our_address = tool_address
         self.notifier: can.Notifier | None = None
 
     def _send(self, can_id: int, data: bytes) -> None:
+        if self.listen_only:
+            return
         try:
             self.bus.send(can.Message(arbitration_id=can_id, data=data, is_extended_id=True))
         except can.CanError as e:

@@ -28,13 +28,15 @@ from .sinks import FirestoreSink, LocalSink, ResilientSink, prune_local
 INTERFACES = """Adaptadores compatibles:
   rp1210    Nexiq USB-Link, DG DPA5, Noregon, Cat Comm Adapter, clones...   Windows   canal: nombre API (ver 'adaptadores')
   pcan      PEAK PCAN-USB            macOS (driver PCBUSB de mac-can.com), Windows, Linux
-  slcan     CANable / USBtin (serie) macOS, Windows, Linux     canal: /dev/tty.usbmodemXXXX o COM3
+  slcan     WeAct USB2CANFD / CANable / USBtin (serie)  todos  canal: COM3 o /dev/tty.usbmodemXXXX
   gs_usb    candleLight / CANable 2  macOS, Windows, Linux
   kvaser    Kvaser                   Windows, Linux
   vector    Vector VN16xx            Windows
   socketcan Cualquiera con SocketCAN Linux                     canal: can0
   virtual   Bus simulado (demo)      todos
-Cable necesario: Deutsch 9 pines (J1939) → DB9. Velocidad habitual 250000 (algunas máquinas nuevas 500000)."""
+Cable necesario: Deutsch 9 pines (J1939) → DB9. Velocidad: --bitrate 0 la busca sola en modo escucha
+(slcan y pcan), sin molestar a la máquina. Habitual 250000, algunas máquinas nuevas 500000.
+--solo-escuchar: no envía ninguna pregunta, solo lee lo que la máquina emite por sí misma."""
 
 log = logging.getLogger("medikktion")
 logging.getLogger("pint").setLevel(logging.ERROR)  # aviso inofensivo de una dependencia de python-OBD
@@ -98,10 +100,14 @@ def run(bus: can.BusABC | None, cfg: dict, args, sim=None, car=None, j1587_api=N
     state.plate = plate_from_args(args)
     state.asking_price = getattr(args, "precio", None)
     state.show_prices = not getattr(args, "sin_precios", False) and cfg.get("mostrar_precios", True) is not False
-    sess = collector.DiagnosticSession(bus, state) if bus is not None else None
+    listen = bool(getattr(args, "solo_escuchar", False))
+    sess = collector.DiagnosticSession(bus, state, listen_only=listen) if bus is not None else None
+    if listen and sess is not None:
+        print("Modo SOLO ESCUCHAR: no se envía nada a la máquina, solo se lee lo que emite sola.")
     session_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
     meta = {"session_id": session_id, "operator": cfg.get("operator") or args.operador or "Daniel",
-            "location": args.ubicacion, "recipients": cfg.get("default_recipients", []),
+            "location": args.ubicacion, "visit": (getattr(args, "visita", "") or "").strip(),
+            "recipients": cfg.get("default_recipients", []),
             "simulated": sim is not None, "started_at": datetime.now(timezone.utc).isoformat(),
             "plate": state.plate, "asking_price": state.asking_price}
     resilient = isinstance(sink, ResilientSink)
@@ -231,7 +237,7 @@ def run(bus: can.BusABC | None, cfg: dict, args, sim=None, car=None, j1587_api=N
             print(f"GRABANDO tramas en {rec.path}")
         time.sleep(1.5)            # descubrir centralitas
         sess.request_all()
-        if not getattr(args, "sin_uds", True):
+        if not getattr(args, "sin_uds", True) and not listen:
             uds_thread = threading.Thread(target=uds_scan, daemon=True)
             uds_thread.start()
     if j1587_api:
@@ -341,6 +347,7 @@ def main(argv=None):
     common.add_argument("--dbc", nargs="*", help="archivos DBC del fabricante para decodificar mensajes propios")
     common.add_argument("--sin-uds", action="store_true", help="no buscar centralitas UDS")
     common.add_argument("--grabar", action="store_true", help="grabar todas las tramas CAN (archivo .blf)")
+    common.add_argument("--visita", default="", help="cliente o visita (agrupa varias máquinas en un informe)")
     common.add_argument("--km-viaje", type=float, default=0, help="km de ida hasta la máquina (desplazamiento)")
     pl = common.add_argument_group("datos de la placa (opcionales, para identificar y comprobar)")
     pl.add_argument("--marca")
@@ -355,7 +362,8 @@ def main(argv=None):
     r = sub.add_parser("leer", parents=[common], help="leer una máquina real")
     r.add_argument("--interfaz", required=True)
     r.add_argument("--canal", required=True)
-    r.add_argument("--bitrate", type=int, default=250000, help="250000 (habitual), 500000, o 0 = automático (RP1210)")
+    r.add_argument("--bitrate", type=int, default=0, help="0 = buscarla sola en modo escucha (por defecto), 250000, 500000")
+    r.add_argument("--solo-escuchar", action="store_true", help="no enviar nada a la máquina, solo leer lo que emite")
     r.add_argument("--dispositivo", type=int, default=1, help="RP1210: DeviceID (ver 'adaptadores')")
     r.add_argument("--protocolo", default="CAN", choices=["CAN", "J1939"], help="RP1210: CAN en bruto o J1939")
     r.add_argument("--j1587", action="store_true", help="RP1210: leer también J1708/J1587 (máquinas antiguas)")
@@ -517,8 +525,23 @@ def main(argv=None):
         if args.interfaz == "rp1210":
             from .rp1210 import RP1210Bus
             bus = RP1210Bus(args.canal, device_id=args.dispositivo, protocol=args.protocolo, bitrate=args.bitrate)
+        elif args.interfaz in ("slcan", "pcan", "gs_usb"):
+            from . import lectores
+            br = args.bitrate
+            if not br:
+                print("Buscando la velocidad de la máquina en modo escucha (no se envía nada)...")
+                pr = lectores.probe(args.interfaz, args.canal)
+                for paso in pr["pasos"]:
+                    print(f"  [{'OK' if paso['estado'] == 'ok' else 'FALLO' if paso['estado'] == 'fallo' else '..'}] "
+                          f"{paso['titulo']}: {paso['texto']}")
+                if not pr["ok"]:
+                    for c in pr["consejos"]:
+                        print(f"  - {c}")
+                    return 1
+                br = pr["bitrate"]
+            bus = lectores.open_bus(args.interfaz, args.canal, br, listen_only=args.solo_escuchar)
         else:
-            bus = can.Bus(interface=args.interfaz, channel=args.canal, bitrate=args.bitrate)
+            bus = can.Bus(interface=args.interfaz, channel=args.canal, bitrate=args.bitrate or 250000)
         with bus:
             run(bus, cfg, args, j1587_api=args.canal if args.interfaz == "rp1210" and args.j1587 else None)
     return 0

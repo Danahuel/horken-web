@@ -54,10 +54,26 @@ def send_report(smtp: dict, recipients: list[str], snapshot: dict, pdf_path: Pat
                if snapshot.get("show_prices") is not False else []), ""]
     for d in snapshot["dtcs"]:
         if d["active"]:
-            lines.append(f"[{d['severity']}/5] {d['code']} {d['name']} — {d['fmi_text']} ({d['source_name']})")
+            lines.append(f"[{d['severity']}/5] {d['code']} {d['name']}: {d['fmi_text']} ({d['source_name']})")
     lines += ["", "Informe completo en el PDF adjunto."]
     msg.set_content("\n".join(lines))
     msg.add_attachment(Path(pdf_path).read_bytes(), maintype="application", subtype="pdf",
                        filename=Path(pdf_path).name)
+    with connect(smtp) as s_:
+        s_.send_message(msg)
+
+
+def send_files(smtp: dict, recipients: list[str], subject: str, body: str, files: list[Path]) -> None:
+    """Correo con varios PDF adjuntos (informe de una visita con varias máquinas, o reenvío desde el libro)."""
+    recipients = sorted({r.strip() for r in recipients if r and "@" in r})
+    if not recipients:
+        raise ValueError("No hay destinatarios")
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = smtp.get("from") or smtp["user"]
+    msg["To"] = ", ".join(recipients)
+    msg.set_content(body)
+    for f in files:
+        msg.add_attachment(Path(f).read_bytes(), maintype="application", subtype="pdf", filename=Path(f).name)
     with connect(smtp) as s_:
         s_.send_message(msg)
