@@ -15,7 +15,7 @@ class Wordmark extends StatelessWidget {
         Monogram(size: size * 1.7),
         SizedBox(width: size * 0.8),
         Text('MEDIKKTION', style: TextStyle(fontFamily: fSans, fontSize: size, fontWeight: FontWeight.w300,
-            letterSpacing: size * 0.42, color: p.text)),
+            letterSpacing: size * 0.08, color: p.text)),
       ]),
       if (tagline) ...[
         SizedBox(height: size * 0.9),

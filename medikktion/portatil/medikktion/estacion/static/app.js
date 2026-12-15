@@ -190,8 +190,20 @@ function render() {
   $("#sys").innerHTML = `
     <dt>Nube (Firebase)</dt><dd class="${S.firebase ? "yes" : "no"}">${S.firebase ? "configurada" : "sin configurar"}</dd>
     <dt>Correo (Hostinger)</dt><dd class="${S.gmail ? "yes" : "no"}">${S.gmail ? "configurado" : "sin configurar"}</dd>
+    <dt>Empresa en los informes</dt><dd><a id="emp-edit" title="Cambiar">${esc((S.empresa && S.empresa.nombre) || "Medikktion")}${S.empresa && S.empresa.telefono ? " · " + esc(S.empresa.telefono) : ""}</a></dd>
     <dt>Pendientes de subir</dt><dd class="${d.pending ? "no" : ""}">${d.pending}</dd>
     <dt>Espacio usado</dt><dd>${num(d.mb, 1)} MB</dd>`;
+
+  const ee = $("#emp-edit");
+  if (ee) ee.onclick = async () => {
+    const e = S.empresa || {};
+    const nombre = prompt("Nombre de tu empresa (sale en la cabecera de los informes):", e.nombre || "Medikktion");
+    if (nombre === null) return;
+    const telefono = prompt("Teléfono para los informes (vacío = ninguno):", e.telefono || "");
+    if (telefono === null) return;
+    const r = await api("/api/empresa", { nombre, telefono });
+    note(r.ok ? "Guardado. Los próximos informes saldrán con estos datos." : r.error);
+  };
 
   // Registro
   $("#status-line").textContent = S.running ? S.status_line : (S.error ? "ERROR: " + S.error : "");

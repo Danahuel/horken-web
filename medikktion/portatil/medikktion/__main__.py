@@ -109,7 +109,9 @@ def run(bus: can.BusABC | None, cfg: dict, args, sim=None, car=None, j1587_api=N
             "location": args.ubicacion, "visit": (getattr(args, "visita", "") or "").strip(),
             "recipients": cfg.get("default_recipients", []),
             "simulated": sim is not None, "started_at": datetime.now(timezone.utc).isoformat(),
-            "plate": state.plate, "asking_price": state.asking_price}
+            "plate": state.plate, "asking_price": state.asking_price,
+            "empresa": {"email": (cfg.get("smtp") or {}).get("from") or (cfg.get("smtp") or {}).get("user"),
+                        **(cfg.get("empresa") or {})}}
     resilient = isinstance(sink, ResilientSink)
     n_del, mb = prune_local(args.carpeta, int(cfg.get("retencion_dias", 365)), float(cfg.get("max_mb_local", 1000)))
     n2, mb2 = prune_local(Path(args.carpeta) / "grabaciones", int(cfg.get("retencion_grabaciones_dias", 90)),

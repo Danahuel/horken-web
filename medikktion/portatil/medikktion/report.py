@@ -67,9 +67,8 @@ def _n(v, d=1):
 
 
 def _spaced(text: str, html: bool = True) -> str:
-    """Versalitas espaciadas; entre palabras, un hueco mayor que no se colapse."""
-    gap = "&nbsp;&nbsp;&nbsp;" if html else "   "
-    return gap.join(" ".join(w) for w in _t(text).upper().split())
+    """Rótulo pequeño. Antes eran versalitas espaciadas; ahora texto normal, como un informe de taller."""
+    return _t(text)
 
 
 def _section(title: str) -> Paragraph:
@@ -139,21 +138,34 @@ def _header(canvas, doc, snapshot):
     p.lineTo(x + s * 0.7, y + s * 0.62)
     p.lineTo(x + s * 0.7, y + s * 0.36)
     canvas.drawPath(p, stroke=1, fill=0)
+    emp = company(snapshot)
     canvas.setFillColor(colors.HexColor("#EDEEF0"))
-    canvas.setFont(F_LIGHT, 13)
-    canvas.drawString(x + s + 5 * mm, y + s / 2 - 4.5, "  ".join("MEDIKKTION"))
-    canvas.setFont(F_SEMI, 6.4)
-    canvas.setFillColor(GOLD_LIGHT)
-    canvas.drawRightString(W - 17 * mm, y + s / 2 + 1, _spaced("Informe técnico", html=False))
+    canvas.setFont(F_SEMI, 14)
+    canvas.drawString(x + s + 5 * mm, y + s / 2 - 1, emp["nombre"])
+    canvas.setFont(F_REG, 7.2)
     canvas.setFillColor(colors.HexColor("#A2A8B0"))
-    canvas.setFont(F_REG, 7)
-    canvas.drawRightString(W - 17 * mm, y + s / 2 - 8, f"Ref. {snapshot.get('session_id', '')}")
-    # pie
-    canvas.setFont(F_REG, 6.6)
+    canvas.drawString(x + s + 5 * mm, y + s / 2 - 10, _t("Diagnosis de maquinaria y camiones"))
+    canvas.setFont(F_SEMI, 9)
+    canvas.setFillColor(GOLD_LIGHT)
+    canvas.drawRightString(W - 17 * mm, y + s / 2 + 1, _t("Informe de diagnosis"))
+    canvas.setFillColor(colors.HexColor("#A2A8B0"))
+    canvas.setFont(F_REG, 7.2)
+    canvas.drawRightString(W - 17 * mm, y + s / 2 - 9, f"{_t('Nº')} {snapshot.get('session_id', '')}")
+    # pie: datos de contacto, como en cualquier informe de taller
+    canvas.setFont(F_REG, 6.8)
     canvas.setFillColor(INK3)
-    canvas.drawString(17 * mm, 10 * mm, _t("Medikktion · diagnóstico de maquinaria pesada · documento de uso interno"))
+    canvas.drawString(17 * mm, 10 * mm, "   ".join(x for x in (emp["nombre"], emp.get("telefono"), emp.get("email"),
+                                                             emp.get("web")) if x))
     canvas.drawRightString(W - 17 * mm, 10 * mm, f"{_t('Página')} {doc.page}")
     canvas.restoreState()
+
+
+def company(snapshot: dict) -> dict:
+    """Datos de la empresa que firma el informe (config.json → «empresa»)."""
+    emp = {"nombre": "Medikktion", **{k: v for k, v in (snapshot.get("empresa") or {}).items() if v}}
+    if snapshot.get("operator") and not emp.get("firma"):
+        emp["firma"] = snapshot["operator"]
+    return emp
 
 
 def show_prices(snapshot: dict) -> bool:
@@ -500,6 +512,15 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
         _t("Importes orientativos (recambio alternativo – original, más mano de obra). Verificar referencias por número de serie.")
         + f" {m.get('brand_note') or ''}", S_SMALL),
         Paragraph(f"{_t('Generado el')} {datetime.now().strftime('%d/%m/%Y %H:%M')}.", S_SMALL)]
+
+    # Firma: el informe lo revisa y lo firma una persona
+    emp = company(snapshot)
+    sig = Table([[Paragraph(f"{_t('Revisado por')}<br/><font name='{F_MED}' size='10'>{emp.get('firma') or ''}</font>", S_SMALL),
+                  Paragraph(f"{_t('Fecha')}<br/><font name='{F_MED}' size='10'>{datetime.now().strftime('%d/%m/%Y')}</font>", S_SMALL),
+                  Paragraph(_t("Firma"), S_SMALL)]], colWidths=[70 * mm, 40 * mm, 66 * mm], rowHeights=[22 * mm])
+    sig.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEABOVE", (0, 0), (-1, 0), 0.6, INK3),
+                             ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 6)]))
+    el += [Spacer(1, 18), KeepTogether(sig)]
 
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=17 * mm, rightMargin=17 * mm,
                             topMargin=38 * mm, bottomMargin=18 * mm, title="Informe Medikktion",

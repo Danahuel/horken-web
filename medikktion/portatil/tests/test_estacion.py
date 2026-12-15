@@ -22,7 +22,7 @@ def test_station_demo_reading_end_to_end(tmp_path):
     base = f"http://127.0.0.1:{srv.server_address[1]}"
     try:
         with urllib.request.urlopen(base + "/", timeout=5) as r:
-            assert b"MEDIKKTION" in r.read()
+            assert b"Medikktion" in r.read()
         st = _call(base, "/api/estado")
         assert not st["running"] and "cat320" in st["scenarios"]
 

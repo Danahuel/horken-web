@@ -37,26 +37,73 @@ def connect(smtp: dict, timeout: int = 30) -> smtplib.SMTP:
     return s
 
 
+def _machine(snapshot: dict) -> str:
+    m = snapshot.get("machine", {})
+    return f"{(m.get('brand_name') or '').split(' (')[0]} {m.get('model') or ''}".strip() or "la máquina"
+
+
+def report_subject(snapshot: dict) -> str:
+    m = snapshot.get("machine", {})
+    return f"Informe {_machine(snapshot)}" + (f" (nº {m['serial']})" if m.get("serial") else "")
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'s' if n != 1 else ''}"
+
+
+def report_body(snaps: list[dict], visit: str = "") -> str:
+    """Texto del correo, escrito como lo escribiría una persona."""
+    first = snaps[0]
+    emp = {"nombre": "Medikktion", **{k: v for k, v in (first.get("empresa") or {}).items() if v}}
+    who = first.get("operator") or ""
+    money = all(x.get("show_prices") is not False for x in snaps)
+    if len(snaps) == 1:
+        s, m = first, first.get("machine", {})
+        act = s["summary"]["active_dtcs"]
+        intro = (f"Te mando el informe de la {_machine(s)}"
+                 + (f" (nº de serie {m['serial']})" if m.get("serial") else "") + ".")
+        if act == 0:
+            res = "No tiene averías activas."
+        else:
+            names = [d["name"] for d in s["dtcs"] if d.get("active")][:3]
+            res = (f"Tiene {_plural(act, 'avería')} activa{'s' if act != 1 else ''}: " + "; ".join(names)
+                   + ("..." if act > 3 else "") + ".")
+            hi = s["summary"].get("repair_cost_max_eur")
+            if money and hi:
+                res += (f" La reparación saldría más o menos entre {s['summary']['repair_cost_min_eur']:,.0f} y "
+                        f"{hi:,.0f} €.").replace(",", ".")
+        hours = (s.get("tamper") or {}).get("reported_hours")
+        if hours:
+            res += f" Marca {hours:,.0f} horas.".replace(",", ".")
+        body = [intro, "", res]
+    else:
+        intro = (f"Te mando el resumen de la visita{f' ({visit})' if visit else ''} "
+                 f"con las {len(snaps)} máquinas que leímos.")
+        lines = []
+        for s in snaps:
+            act = s["summary"]["active_dtcs"]
+            lines.append(f"- {_machine(s)}: " + ("sin averías activas" if not act else
+                                                 f"{_plural(act, 'avería')} activa{'s' if act != 1 else ''}"))
+        body = [intro, "", *lines, "",
+                "Delante va una hoja con todas, de la más urgente a la mejor, y detrás el informe de cada una."]
+    body += ["", "Todo el detalle está en el PDF. Cualquier duda, contesta a este correo o llámame.", "",
+             "Un saludo,", who or emp["nombre"]]
+    if who and emp["nombre"] != who:
+        body.append(emp["nombre"])
+    if emp.get("telefono"):
+        body.append(emp["telefono"])
+    return "\n".join(body)
+
+
 def send_report(smtp: dict, recipients: list[str], snapshot: dict, pdf_path: Path) -> None:
     recipients = sorted({r.strip() for r in recipients if r and "@" in r})
     if not recipients:
         raise ValueError("No hay destinatarios")
-    m, s, t = snapshot["machine"], snapshot["summary"], snapshot["tamper"]
     msg = EmailMessage()
-    msg["Subject"] = (f"[Medikktion] {m.get('brand_name')} {m.get('model')} {m.get('serial')} · "
-                      f"{s['active_dtcs']} averías activas · {t['label']}")
+    msg["Subject"] = report_subject(snapshot)
     msg["From"] = smtp.get("from") or smtp["user"]
     msg["To"] = ", ".join(recipients)
-    lines = [f"Máquina: {m.get('brand_name')} {m.get('model')} · Nº serie {m.get('serial')}",
-             f"Horas marcadas: {t.get('reported_hours')} · {t['label']} ({t['score']}/100)",
-             f"Averías activas: {s['active_dtcs']} · históricas: {s['history_dtcs']}",
-             *([f"Coste estimado: {s['repair_cost_min_eur']} – {s['repair_cost_max_eur']} €"]
-               if snapshot.get("show_prices") is not False else []), ""]
-    for d in snapshot["dtcs"]:
-        if d["active"]:
-            lines.append(f"[{d['severity']}/5] {d['code']} {d['name']}: {d['fmi_text']} ({d['source_name']})")
-    lines += ["", "Informe completo en el PDF adjunto."]
-    msg.set_content("\n".join(lines))
+    msg.set_content(report_body([snapshot]))
     msg.add_attachment(Path(pdf_path).read_bytes(), maintype="application", subtype="pdf",
                        filename=Path(pdf_path).name)
     with connect(smtp) as s_:

@@ -14,7 +14,7 @@
         <path d="M20 2 L38 20 L20 38 L2 20 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
         <path d="M12 26 V15 L20 22.5 L28 15 V26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="miter"/>
       </svg>
-      <span class="word">MEDIKKTION</span>
+      <span class="word">Medikktion</span>
       <span class="sep"></span>
       <span class="sub">Estación de lectura</span>
     </div>
@@ -43,13 +43,13 @@
 
       <form id="form" autocomplete="off" onsubmit="return false">
         <fieldset data-for="maquina">
-          <label><span class="n">01</span> Lector</label>
+          <label>Lector</label>
           <select name="lector" id="f-lector"></select>
           <p class="hint" id="no-lector" hidden>No hay ningún lector enchufado. Enchufa el WeAct (o tu lector) al USB
             y espera unos segundos: aparecerá aquí solo. Para probar sin máquina, usa la pestaña <b>PRUEBA</b>.</p>
           <button type="button" class="ghost probe-btn" id="btn-plug">¿Dónde está el enchufe y qué cable?</button>
           <div id="simple-opts" hidden>
-            <label><span class="n">02</span> Velocidad</label>
+            <label>Velocidad</label>
             <div class="seg" data-name="bitrate">
               <button type="button" data-v="0" class="on">Buscarla sola</button>
               <button type="button" data-v="250000">250</button>
@@ -78,14 +78,14 @@
           </div>
           <div class="row2" id="rp-opts">
             <div>
-              <label><span class="n">02</span> Protocolo</label>
+              <label>Protocolo</label>
               <div class="seg" data-name="protocolo">
                 <button type="button" data-v="CAN" class="on">CAN</button>
                 <button type="button" data-v="J1939">J1939</button>
               </div>
             </div>
             <div>
-              <label><span class="n">03</span> Búsqueda UDS</label>
+              <label>Búsqueda UDS</label>
               <div class="seg" data-name="uds">
                 <button type="button" data-v="1" class="on">Sí</button>
                 <button type="button" data-v="0">No</button>
@@ -95,20 +95,20 @@
         </fieldset>
 
         <fieldset data-for="coche" hidden>
-          <label><span class="n">01</span> Puerto del ELM327</label>
+          <label>Puerto del ELM327</label>
           <input name="puerto" placeholder="COM5 (vacío = buscar)">
         </fieldset>
 
         <fieldset data-for="demo" hidden>
-          <label><span class="n">01</span> Máquina simulada</label>
+          <label>Máquina simulada</label>
           <select name="escenario" id="f-escenario"></select>
         </fieldset>
 
         <fieldset data-for="reproducir" hidden>
-          <label><span class="n">01</span> Grabación</label>
+          <label>Grabación</label>
           <select name="archivo" id="f-archivo"></select>
           <p class="hint" id="no-rec" hidden>Todavía no hay grabaciones.</p>
-          <label><span class="n">02</span> Velocidad</label>
+          <label>Velocidad</label>
           <div class="seg" data-name="velocidad">
             <button type="button" data-v="1" class="on">×1</button>
             <button type="button" data-v="2">×2</button>
@@ -118,13 +118,13 @@
         </fieldset>
 
         <fieldset data-for="maquina coche demo reproducir">
-          <label data-hide="coche demo"><span class="n">·</span> Tipo de máquina</label>
+          <label data-hide="coche demo">Tipo de máquina</label>
           <select name="clase" id="f-clase" data-hide="coche demo"></select>
-          <label><span class="n">·</span> Cliente o visita</label>
+          <label>Cliente o visita</label>
           <input name="visita" placeholder="p. ej. Planta de Juan (agrupa varias máquinas en un informe)">
-          <label><span class="n">·</span> Lugar</label>
+          <label>Lugar</label>
           <input name="ubicacion" placeholder="Ciudad · obra">
-          <label><span class="n">·</span> Km de desplazamiento (solo ida)</label>
+          <label>Km de desplazamiento (solo ida)</label>
           <input name="km_viaje" inputmode="decimal" placeholder="para sumar viaje y tiempo al presupuesto">
           <details class="plate-box" id="plate-box">
             <summary><span>Datos de la placa</span><em>opcional · mejora la identificación y las comprobaciones</em></summary>

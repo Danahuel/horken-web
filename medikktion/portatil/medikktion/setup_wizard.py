@@ -281,6 +281,10 @@ def run_wizard(folder: Path = Path(".")) -> int:
 
     # 2. Datos
     cfg["operator"] = _ask("Tu nombre (aparece en los informes)", cfg.get("operator") or "Daniel")
+    emp = cfg.get("empresa") or {}
+    emp["nombre"] = _ask("Nombre de tu empresa (cabecera de los informes)", emp.get("nombre") or "Medikktion")
+    emp["telefono"] = _ask("Teléfono de contacto para los informes (Intro = ninguno)", emp.get("telefono") or "")
+    cfg["empresa"] = emp
     old = cfg.get("smtp", {})
     me = _ask_email("Tu email desde el que se envían los informes (el de Hostinger, p. ej. info@tudominio.com)",
                     old.get("user", ""))

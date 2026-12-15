@@ -53,9 +53,9 @@ TextStyle tx(BuildContext c, double size, {FontWeight w = FontWeight.w400, Color
     TextStyle(fontFamily: fSans, fontSize: size, fontWeight: w, color: color ?? c.p.text, letterSpacing: ls,
         height: h, fontFeatures: tabular);
 
-/// Etiqueta en versalitas espaciadas (encabezados de sección, unidades).
+/// Etiqueta pequeña (encabezados de sección, unidades).
 TextStyle label(BuildContext c, {Color? color, double size = 10.5}) =>
-    TextStyle(fontFamily: fSans, fontSize: size, fontWeight: FontWeight.w600, letterSpacing: 1.7,
+    TextStyle(fontFamily: fSans, fontSize: size, fontWeight: FontWeight.w600, letterSpacing: 0.3,
         color: color ?? c.p.text3, height: 1.2);
 
 /// Cifras grandes y ligeras, como en un cuadro de instrumentos.

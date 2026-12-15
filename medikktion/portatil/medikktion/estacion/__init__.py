@@ -91,6 +91,18 @@ class Controller:
         except Exception:  # noqa: BLE001
             return []
 
+    def set_company(self, p: dict) -> dict:
+        """Nombre y teléfono de la empresa para los informes (se guardan en config.json)."""
+        path = self.folder / "config.json"
+        cfg = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        emp = cfg.get("empresa") or {}
+        for k in ("nombre", "telefono", "web"):
+            if k in p:
+                emp[k] = str(p[k] or "").strip()[:80]
+        cfg["empresa"] = emp
+        path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {"ok": True, "empresa": emp}
+
     def simple_readers(self) -> list[dict]:
         try:
             return lectores.list_lectores()
@@ -195,11 +207,14 @@ class Controller:
             stamp = datetime.now().strftime("%H:%M:%S")
             try:
                 from .. import report
-                from ..mailer import send_files
+                from ..mailer import report_body, report_subject, send_files
                 files = []
+                emp = {"email": (cfg.get("smtp") or {}).get("from") or (cfg.get("smtp") or {}).get("user"),
+                       **(cfg.get("empresa") or {})}
                 for sid, d in snaps:
+                    d["empresa"] = {**(d.get("empresa") or {}), **{k: v for k, v in emp.items() if v}}
                     pdf = folder / f"{sid}{'-en' if en else ''}.pdf"
-                    if not pdf.exists():
+                    if True:  # siempre de nuevo: así salen los datos de empresa actuales
                         report.build_pdf(d, pdf, lang="en" if en else "es")
                     files.append(pdf)
                 if len(snaps) > 1:
@@ -210,16 +225,14 @@ class Controller:
                     vpdf = folder / f"resumen-{name}-{datetime.now():%Y%m%d}{'-en' if en else ''}.pdf"
                     build_visit_pdf([d for _, d in snaps], vpdf, visit, lang="en" if en else "es")
                     files.insert(0, vpdf)
-                    subject = (f"[Medikktion] {'Visit' if en else 'Visita'}: {visit or ''} · "
+                    subject = (f"{'Visit' if en else 'Visita'} {visit}: "
                                f"{len(snaps)} {'machines' if en else 'máquinas'}")
                     body = ("Attached: the visit summary and one report per machine." if en else
-                            "Adjunto el resumen de la visita y un informe por cada máquina.")
+                            report_body([d for _, d in snaps], visit))
                 else:
                     d = snaps[0][1]
-                    m = d.get("machine", {})
-                    subject = (f"[Medikktion] {(m.get('brand_name') or '').split(' (')[0]} {m.get('model') or ''} "
-                               f"{m.get('serial') or ''}").strip()
-                    body = "Attached: the machine report." if en else "Adjunto el informe de la máquina."
+                    subject = report_subject(d)
+                    body = "Attached: the machine report." if en else report_body([d])
                 send_files(cfg["smtp"], to, subject, body, files)
                 self.lines.append({"t": stamp, "text": f"Enviado a {', '.join(to)} ({len(files)} PDF)."})
             except Exception as e:  # noqa: BLE001
@@ -263,6 +276,7 @@ class Controller:
             "firebase": bool(cfg.get("firebase_credentials")),
             "gmail": bool(cfg.get("smtp", {}).get("password")),
             "recipients": cfg.get("default_recipients", []),
+            "empresa": cfg.get("empresa") or {},
             "platform": sys.platform,
             "adapters": self.adapters(),
             "readers": self.simple_readers(),
@@ -528,6 +542,7 @@ def make_handler(ctl: Controller):
                 "/api/abrir": lambda: ctl.open_path(p.get("que", "sesiones"), p.get("nombre", "")),
                 "/api/borrar": lambda: ctl.delete(p.get("ids") or []),
                 "/api/probar": lambda: ctl.probe(p),
+                "/api/empresa": lambda: ctl.set_company(p),
                 "/api/enchufe": lambda: {"ok": True, **enchufes.info(p.get("marca", ""), p.get("modelo", ""),
                                                                      p.get("clase", ""))},
                 "/api/enchufe/foto": lambda: {"ok": True, **enchufes.save_photo(

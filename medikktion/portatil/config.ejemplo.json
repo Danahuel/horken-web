@@ -1,7 +1,6 @@
 {
   "_instrucciones": "Copiar como config.json (no se sube a git). Ver medikktion/README.md",
   "firebase_credentials": "clave-servicio-firebase.json",
-  "operator": "Daniel",
   "mostrar_precios": true,
   "default_recipients": [],
   "pais": "ES",
@@ -17,5 +16,13 @@
     "user": "info@tudominio.com",
     "password": "CONTRASEÑA_DEL_BUZÓN_DE_HOSTINGER",
     "from": "Medikktion Diagnóstico <info@tudominio.com>"
+  },
+  "operator": "Daniel",
+  "empresa": {
+    "nombre": "Medikktion",
+    "telefono": "",
+    "email": "",
+    "web": "",
+    "_nota": "Sale en la cabecera, el pie y la firma de los informes. El email, si se deja vacío, es el del correo de salida."
   }
 }
