@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/repository.dart';
 import '../data/session.dart';
@@ -125,6 +126,32 @@ const _help = {
     'Fugas, holguras, que baje sola con peso o grietas en la base.'),
 };
 
+/// Palabras de búsqueda (en inglés hay muchas más fotos de maquinaria).
+const _searchWords = {
+  'Fugas de aceite del motor': 'engine oil leak',
+  'Fugas hidráulicas (latiguillos y cilindros)': 'hydraulic hose cylinder leak',
+  'Bulones y casquillos (holguras)': 'boom pin bushing',
+  'Estructura y soldaduras (grietas)': 'boom crack weld',
+  'Neumáticos o cadenas': 'undercarriage tires',
+  'Radiadores y enfriadores limpios': 'radiator cooler',
+  'Filtro de aire y admisión': 'air filter',
+  'Cabina, cristales y asiento': 'cab interior',
+  'Luces, bocina y avisos': 'work lights',
+  'Aspecto del aceite (motor e hidráulico)': 'hydraulic oil sight glass',
+  'Martillos, cuchillas o dientes': 'hammers teeth',
+  'Rotor y rodamientos': 'rotor bearing',
+  'Cintas transportadoras y rodillos': 'conveyor belt',
+  'Pluma, brazo y articulaciones': 'boom stick pins',
+  'Pinza o pulpo (giro y cierre)': 'grapple rotator',
+  'Corona de giro': 'slewing ring',
+  'Cazo y dientes': 'bucket teeth',
+  'Articulación central': 'articulation joint',
+  'Cazo y cuchilla': 'bucket cutting edge',
+  'Frenos y pastillas': 'brakes',
+  'Chasis y suspensión': 'chassis leaf spring',
+  'Grúa: cilindros, bulones y fugas': 'crane cylinder',
+};
+
 const _states = {
   'bien': ('Bien', Icons.check_circle_outline),
   'regular': ('Regular', Icons.error_outline),
@@ -190,6 +217,14 @@ class _InspectionPanelState extends State<InspectionPanel> {
     );
   }
 
+  /// Abre en el navegador fotos reales de ese punto en esta marca y modelo (búsqueda de imágenes).
+  void _photosOnline(String item) {
+    final m = widget.s.machine;
+    final q = [widget.s.brand, '${m['model'] ?? ''}', _searchWords[item] ?? item]
+        .where((x) => x.trim().isNotEmpty).join(' ');
+    launchUrl(Uri.https('www.google.com', '/search', {'q': q, 'tbm': 'isch'}), mode: LaunchMode.externalApplication);
+  }
+
   void _explain(String item) {
     final h = _help[item]!;
     Widget part(String t, String v) => Padding(
@@ -214,6 +249,11 @@ class _InspectionPanelState extends State<InspectionPanel> {
           ]),
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () => _photosOnline(item),
+            icon: Icon(Icons.image_search, size: 18, color: context.p.text2),
+            label: Text('Ver fotos en internet', style: tx(context, 13, color: context.p.text2)),
+          ),
           TextButton(onPressed: () => Navigator.pop(ctx),
               child: Text('Entendido', style: tx(context, 13, color: context.p.gold, w: FontWeight.w600))),
         ],

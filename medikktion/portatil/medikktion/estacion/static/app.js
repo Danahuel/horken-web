@@ -706,6 +706,8 @@ async function openPlug() {
           <li>Todo bien: conecta el lector y pulsa <b>Probar conexión</b>.</li>
         </ol>
         <p class="plug-small">Un cable que no entra suave no es el suyo: no lo fuerces. En una Caterpillar, solo el cable CAT.</p>
+        ${who ? `<p class="plug-small"><a href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(who + " diagnostic connector")}"
+          target="_blank" rel="noopener">Ver fotos del enchufe de ${esc(who)} en internet</a></p>` : ""}
       </div>
     </div>
     <div class="plug-save">
