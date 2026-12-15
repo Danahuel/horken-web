@@ -9,6 +9,54 @@ import '../data/user.dart';
 import '../theme.dart';
 import 'instruments.dart';
 
+/// Foto para el informe desde cualquier pantalla (botón de cámara flotante).
+/// Pregunta cámara o galería, comprime, pide un pie de foto y la guarda en la bitácora.
+Future<void> takeReportPhoto(BuildContext context, SessionRepository repo, String sessionId) async {
+  final p = context.p;
+  final src = await showModalBottomSheet<ImageSource>(
+    context: context,
+    backgroundColor: p.surface,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(leading: Icon(Icons.photo_camera_outlined, color: p.gold), title: Text('Hacer foto', style: tx(ctx, 15)),
+            onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ListTile(leading: Icon(Icons.photo_library_outlined, color: p.gold), title: Text('Elegir de la galería', style: tx(ctx, 15)),
+            onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+      ]),
+    ),
+  );
+  if (src == null) return;
+  final x = await ImagePicker().pickImage(source: src, maxWidth: 1280, maxHeight: 1280, imageQuality: 55);
+  if (x == null) return;
+  final bytes = await x.readAsBytes();
+  if (!context.mounted) return;
+  if (bytes.length > 700 * 1024) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('La foto es demasiado grande.')));
+    return;
+  }
+  final c = TextEditingController();
+  final note = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: p.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      title: Text('¿Qué se ve en la foto?', style: tx(ctx, 16)),
+      content: TextField(controller: c, minLines: 1, maxLines: 3, autofocus: true, style: tx(ctx, 14),
+          decoration: const InputDecoration(hintText: 'p. ej. fuga en el cilindro de la pluma (opcional)')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text('Sin texto', style: tx(ctx, 13, color: p.text3))),
+        TextButton(onPressed: () => Navigator.pop(ctx, c.text),
+            child: Text('Guardar', style: tx(ctx, 13, color: p.gold, w: FontWeight.w600))),
+      ],
+    ),
+  );
+  await repo.addJournal(sessionId, {'type': 'foto', 'image': base64Encode(bytes), 'text': (note ?? '').trim(),
+    'by': userLabel()});
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Foto guardada: saldrá en el informe.')));
+  }
+}
+
 /// Fotos y notas del taller. Las fotos se comprimen en el móvil (~150 KB) y se
 /// guardan en la base de datos: no hace falta el plan de pago de Firebase.
 class JournalPanel extends StatefulWidget {

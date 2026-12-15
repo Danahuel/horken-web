@@ -125,6 +125,14 @@ class _SessionScreenState extends State<SessionScreen> {
             ),
           ),
         ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => takeReportPhoto(context, widget.repo, s.id),
+          backgroundColor: p.gold,
+          foregroundColor: Colors.black,
+          icon: const Icon(Icons.photo_camera_outlined),
+          label: const Text('Foto'),
+          tooltip: 'Foto para el informe',
+        ),
         body: TabBarView(children: [
           SummaryTab(s: s),
           MeasuresTab(s: s),
@@ -137,7 +145,7 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 }
 
-EdgeInsets get _page => const EdgeInsets.fromLTRB(20, 20, 20, 40);
+EdgeInsets get _page => const EdgeInsets.fromLTRB(20, 20, 20, 100);  // hueco para el botón «Foto»
 
 // ═══════════════════════════════════════════════════════════════════ RESUMEN
 class SummaryTab extends StatelessWidget {
