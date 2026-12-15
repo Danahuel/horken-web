@@ -409,6 +409,8 @@ function renderReading(s) {
         : num(s.pricing?.rate, 0) + " €/h · " + esc(s.pricing?.country_name || "")}</b></div>`;
   }
 
+  renderCompra(s);
+
   const faults = s.dtcs;
   $("#faults").innerHTML = faults.length ? faults.map((d) => `
     <div class="fault ${d.active || d.kind === "permanent" || d.kind === "pending" ? "" : "hist"}">
@@ -430,6 +432,33 @@ function renderReading(s) {
   renderPump(s);
 }
 
+// Modo compra: veredicto, pasos de la prueba y trampas comprobadas
+function renderCompra(s) {
+  const c = s.compra;
+  const box = $("#compra");
+  if (!box) return;
+  if (!c || !c.veredicto) { box.innerHTML = ""; return; }
+  const v = c.veredicto;
+  const col = { comprar: "var(--green)", negociar: "var(--amber)", no_comprar: "var(--red)" }[v.verdict];
+  const PASO = { ok: ["✔", "hecho", "var(--green)"], fallo: ["✖", "no se pudo", "var(--red)"],
+                 pendiente: ["…", "falta", "var(--text3)"], manual: ["◉", "con la app", "var(--text2)"] };
+  const CK = { alerta: ["✖", "OJO", "var(--red)"], ok: ["✔", "BIEN", "var(--green)"], sin_dato: ["?", "SIN DATO", "var(--text3)"] };
+  const ord = { alerta: 0, ok: 1, sin_dato: 2 };
+  const cks = [...c.checks].sort((a, b) => (ord[a.estado] - ord[b.estado]) || (b.grave - a.grave));
+  box.innerHTML = `
+    <div class="cv" style="border-color:${col}">
+      <span>Veredicto</span><b style="color:${col}">${esc(v.titulo)}</b>
+      <ul>${v.motivos.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>
+    <div class="cp"><span>Prueba de compra, paso a paso</span>
+      ${c.pasos.map((p, i) => { const [ic, w, cl] = PASO[p.estado] || PASO.pendiente; return `
+        <div class="row"><em style="color:${cl}">${ic}</em><div><b>${i + 1}. ${esc(p.titulo)}</b>
+          <small style="color:${cl}">${w}</small><p>${esc(p.texto)}</p></div></div>`; }).join("")}</div>
+    <div class="cp"><span>Trampas comprobadas</span>
+      ${cks.map((k) => { const [ic, w, cl] = CK[k.estado]; return `
+        <div class="row"><em style="color:${cl}">${ic}</em><div><b>${esc(k.titulo)}</b>
+          <small style="color:${cl}">${w}</small><p>${esc(k.texto)}</p></div></div>`; }).join("")}</div>`;
+}
+
 function readingSkeleton() {
   return `
     <div class="mhead">
@@ -444,6 +473,7 @@ function readingSkeleton() {
     <div class="counters" id="counters"></div>
     <div class="usage" id="usage"></div>
     <div class="buy" id="buy"></div>
+    <div class="compra" id="compra"></div>
     <div class="cols">
       <div><div class="sec-title">VALORES EN VIVO</div><div id="live"></div>
         <div class="sec-title" style="margin-top:22px">CENTRALITAS</div><div id="ecus"></div></div>

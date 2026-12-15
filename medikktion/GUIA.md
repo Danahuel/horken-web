@@ -182,6 +182,20 @@ en CAN-H del WeAct, debe pitar; igual con 2 y 3. Si el WeAct tiene interruptor o
 Si el WeAct no aparece, puede que tenga el firmware *candleLight*: hay que cargarle el firmware *slcan*
 con el ST-Link. Te guío cuando lo tengas.
 
+### Revisar una máquina para un cliente que la quiere comprar
+
+El programa vigila las trampas típicas del vendedor y al final da un veredicto: **COMPRAR**, **NEGOCIAR** o **NO COMPRAR**, con los motivos.
+
+Hazlo en este orden (la estación y la app te marcan por dónde vas):
+
+1. **Conecta con la llave en contacto y el motor parado, antes de que nadie lo arranque.** Si al conectar el motor ya está caliente o en marcha, sale "OJO": alguien lo ha arrancado antes y en caliente se esconden humos, arranques malos y ruidos.
+2. **Arranca tú** y mira el humo los primeros segundos.
+3. **Revisión visual con la app** mientras se calienta.
+4. **Ponla a trabajar de verdad** al menos 10 minutos, hasta que el motor pase de 75 °C. Si sale una avería que no estaba al conectar, queda apuntada: es de las que solo dan la cara trabajando.
+5. **Guarda la lectura** con el motor caliente.
+
+Qué más comprueba solo: si le han borrado las averías hace poco (no todas las centralitas lo guardan; si no, pone "SIN DATO"), averías borradas sin reparar, horas rebajadas, centralitas de otra máquina y software modificado. Escribe el nº de serie de la placa del bastidor para que lo compare con las centralitas.
+
 ### Visita a un cliente con varias máquinas
 
 1. Escribe el **Cliente o visita** (por ejemplo "Planta de Juan") antes de leer la primera máquina. Déjalo

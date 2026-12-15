@@ -173,6 +173,41 @@ def show_prices(snapshot: dict) -> bool:
     return snapshot.get("show_prices") is not False
 
 
+def _antifraude(snapshot: dict) -> list:
+    """Veredicto de compra y comprobaciones contra las trampas del vendedor."""
+    c = snapshot.get("compra") or {}
+    ver, cks = c.get("veredicto") or {}, c.get("checks") or []
+    if not ver or not cks:
+        return []
+    en = _LANG == "en"
+    col = {"comprar": OK, "negociar": WARN, "no_comprar": DANGER}.get(ver.get("verdict"), INK2)
+    out = [_section("Revisión antitrampas")]
+    motivos = ver.get("motivos_en" if en else "motivos") or []
+    banner = Table([[Paragraph(f"<font color='{col.hexval()}'>{ver.get('titulo_en' if en else 'titulo')}</font>",
+                               ParagraphStyle("vb", fontName=F_SEMI, fontSize=17, leading=21)),
+                     [Paragraph(f"· {_t(m)}", S_BODY) for m in motivos]]],
+                   colWidths=[58 * mm, 118 * mm])
+    banner.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.2, col), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                                ("LEFTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 8),
+                                ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
+    out += [banner, Spacer(1, 6)]
+    word = {"ok": ("BIEN", "OK", OK), "alerta": ("OJO", "WARNING", DANGER), "sin_dato": ("SIN DATO", "NO DATA", INK3)}
+    order = {"alerta": 0, "sin_dato": 2, "ok": 1}
+    rows = []
+    for k in sorted(cks, key=lambda k: (order.get(k["estado"], 3), not k.get("grave"))):
+        w_es, w_en, wc = word.get(k["estado"], ("", "", INK3))
+        tit = k.get("titulo_en") if en else k["titulo"]
+        txt = k.get("texto_en") if en else k["texto"]
+        rows.append([Paragraph(f"<font color='{wc.hexval()}' name='{F_SEMI}'>{w_en if en else w_es}</font>", S_SMALL),
+                     Paragraph(f"<font name='{F_MED}'>{_t(tit)}</font>. {_t(txt)}", S_BODY)])
+    t = Table(rows, colWidths=[20 * mm, 156 * mm])
+    t.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 3),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    out.append(t)
+    return out
+
+
 def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
     global _LANG
     _LANG = "en" if (lang or "").lower().startswith("en") else "es"
@@ -216,6 +251,9 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
                             ("BOTTOMPADDING", (0, 1), (-1, 1), 8), ("LEFTPADDING", (0, 0), (-1, -1), 10),
                             ("LINEAFTER", (0, 0), (-2, -1), 0.6, colors.white)]))
     el.append(kt)
+
+    # Revisión antitrampas (modo compra): veredicto grande y lo que se ha comprobado
+    el.extend(_antifraude(snapshot))
 
     # Informe de compra
     buy = snapshot.get("purchase") or {}

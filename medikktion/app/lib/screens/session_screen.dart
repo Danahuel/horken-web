@@ -203,6 +203,10 @@ class SummaryTab extends StatelessWidget {
         ]),
       ),
 
+      if (s.compra['veredicto'] is Map) ...[
+        const SectionLabel('Revisión antitrampas'),
+        _CompraPanel(s: s),
+      ],
       if (s.purchase.isNotEmpty) ...[
         const SectionLabel('Valoración de compra'),
         _PurchasePanel(s: s),
@@ -1070,4 +1074,63 @@ class _PurchasePanel extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Modo compra: veredicto grande, pasos de la prueba y trampas comprobadas.
+class _CompraPanel extends StatelessWidget {
+  final Session s;
+  const _CompraPanel({required this.s});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.p;
+    final c = s.compra;
+    final v = Map<String, dynamic>.from(c['veredicto'] as Map);
+    final col = switch (v['verdict']) { 'comprar' => p.ok, 'negociar' => p.warn, _ => p.danger };
+    final checks = ((c['checks'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+      ..sort((a, b) => _ord(a['estado']).compareTo(_ord(b['estado'])));
+    final pasos = ((c['pasos'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    Widget line(String icon, String word, Color wc, String title, String text) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 22, child: Text(icon, style: tx(context, 15, w: FontWeight.w700, color: wc))),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: title, style: tx(context, 13.5, w: FontWeight.w500)),
+                TextSpan(text: '  $word', style: tx(context, 11, w: FontWeight.w700, color: wc)),
+              ])),
+              const SizedBox(height: 2),
+              Text(text, style: tx(context, 12, color: p.text3, h: 1.4)),
+            ])),
+          ]),
+        );
+    return Panel(
+      border: col.withValues(alpha: 0.6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${v['titulo']}', style: tx(context, 24, w: FontWeight.w600, color: col, h: 1.1)),
+        const SizedBox(height: 8),
+        for (final m in (v['motivos'] as List? ?? []))
+          Padding(padding: const EdgeInsets.only(top: 3), child: Text('· $m', style: tx(context, 13, color: p.text2))),
+        Divider(color: p.line, height: 26),
+        Text('Prueba paso a paso', style: tx(context, 12, w: FontWeight.w600, color: p.text3)),
+        for (final (i, x) in pasos.indexed)
+          switch (x['estado']) {
+            'ok' => line('✔', 'hecho', p.ok, '${i + 1}. ${x['titulo']}', '${x['texto']}'),
+            'fallo' => line('✖', 'no se pudo', p.danger, '${i + 1}. ${x['titulo']}', '${x['texto']}'),
+            'manual' => line('◉', 'con la app', p.text2, '${i + 1}. ${x['titulo']}', '${x['texto']}'),
+            _ => line('…', 'falta', p.text3, '${i + 1}. ${x['titulo']}', '${x['texto']}'),
+          },
+        Divider(color: p.line, height: 26),
+        Text('Trampas comprobadas', style: tx(context, 12, w: FontWeight.w600, color: p.text3)),
+        for (final k in checks)
+          switch (k['estado']) {
+            'alerta' => line('✖', 'OJO', p.danger, '${k['titulo']}', '${k['texto']}'),
+            'ok' => line('✔', 'BIEN', p.ok, '${k['titulo']}', '${k['texto']}'),
+            _ => line('?', 'SIN DATO', p.text3, '${k['titulo']}', '${k['texto']}'),
+          },
+      ]),
+    );
+  }
+
+  static int _ord(dynamic e) => switch (e) { 'alerta' => 0, 'ok' => 1, _ => 2 };
 }

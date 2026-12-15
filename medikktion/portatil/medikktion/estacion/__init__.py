@@ -468,7 +468,7 @@ def _slim(snap: dict | None) -> dict | None:
         "tamper": {k: snap.get("tamper", {}).get(k) for k in ("verdict", "label", "score", "reported_hours",
                                                             "estimated_real_hours", "evidence")},
         "mods": snap.get("modifications", {}).get("findings", []), "usage": snap.get("usage", {}),
-        "purchase": snap.get("purchase", {}), "pricing": snap.get("pricing", {}),
+        "purchase": snap.get("purchase", {}), "compra": snap.get("compra"), "pricing": snap.get("pricing", {}),
         "show_prices": snap.get("show_prices", True),
         "lamps": snap.get("lamps", {}), "protocols": snap.get("protocols", []),
         "live": snap.get("live", {}), "recording": snap.get("recording"),

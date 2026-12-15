@@ -160,6 +160,8 @@ PHRASES.update({
 })
 _ORDERED = sorted(PHRASES.items(), key=lambda kv: -len(kv[0]))
 _EVIDENCE_EN = {
+    "Revisión antitrampas": "Anti-fraud check",
+    "El nº de serie de la placa no coincide con la centralita": "Plate serial number does not match the ECU",
     "Horas distintas entre centralitas": "Hours differ between control units",
     "Horas coherentes entre centralitas": "Hours consistent between control units",
     "Régimen medio imposible": "Impossible average engine speed", "Régimen medio plausible": "Plausible average engine speed",

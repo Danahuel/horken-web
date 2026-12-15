@@ -19,6 +19,7 @@ class Session {
   Map<String, dynamic> get recording => _m('recording');
   Map<String, dynamic> get usage => _m('usage');
   Map<String, dynamic> get purchase => _m('purchase');
+  Map<String, dynamic> get compra => _m('compra');
   Map<String, dynamic> get maintenance => _m('maintenance');
   Map<String, dynamic> get pricing => _m('pricing');
   Map<String, dynamic> get pumpTest => _m('pump_test');

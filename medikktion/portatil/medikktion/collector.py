@@ -62,6 +62,8 @@ class MachineState:
         self._learned_map_at = 0.0
         self.learn: aprendizaje.LearnSession | None = None
         self.cab_codes: list[dict] = []           # códigos que marca la pantalla de la cabina
+        from . import antifraude
+        self.af = antifraude.Tracker()            # modo compra: cómo estaba al llegar y qué sale trabajando
 
     @property
     def labour_rate(self):
@@ -306,6 +308,8 @@ class MachineState:
         ecu = self._ecu(source)
         now = time.time()
         for k, v in values.items():
+            if source == 0 or source not in self.ecus or k not in self.af.last:
+                self.af.feed(k, v, now)
             if k in COUNTER_KEYS:
                 ecu[k] = v
             if k in COUNTER_KEYS or k.startswith("trip_") or k not in j1939.PARAM_INFO:
@@ -447,13 +451,24 @@ class MachineState:
             maint = purchase.maintenance(basis, self.machine_class, self.pricing, has_scr)
             buy = purchase.purchase_report(dtcs, tamper, health, usage, maint, self.pricing, self.machine_class,
                                            self.asking_price)
+            from . import antifraude
+            self.af.see_dtcs(dtcs)
+            track = self.af.to_dict()
+            cks = antifraude.checks(track, dtcs, usage, tamper, mods, self.plate)
+            ver = antifraude.veredicto(buy, cks, dtcs)
+            if ver["verdict"] != buy["verdict"]:
+                buy["verdict"] = ver["verdict"]
+                buy["label"] = {"negociar": "Negociar el precio con este informe",
+                                "no_comprar": "No comprar sin una inspección a fondo en taller"}.get(ver["verdict"], buy["label"])
+            compra = {"checks": cks, "pasos": antifraude.pasos(track), "veredicto": ver,
+                      "llegada": track["arrival"], "minutos_en_marcha": track["run_min"]}
             return {
                 "updated_at": datetime.now(timezone.utc).isoformat(),
                 "show_prices": self.show_prices,
                 "health": health,
                 "usage": usage,
                 "pricing": self.pricing.describe(),
-                "maintenance": maint, "purchase": buy,
+                "maintenance": maint, "purchase": buy, "compra": compra,
                 "history": sorted(self.history, key=lambda h: h.get("date") or ""),
                 "trend": {k: {**v, "t": list(v["t"]), "v": list(v["v"])} for k, v in self.trend.items()},
                 "machine": info,
