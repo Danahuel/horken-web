@@ -258,7 +258,7 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
     el.append(Spacer(1, 6))
     for e in t["evidence"]:
         mark = "<font color='#23855D'>✓</font>" if e["level"] == "ok" else "<font color='#C63A31'>!</font>"
-        el.append(Paragraph(f"{mark}&nbsp;&nbsp;<font name='{F_MED}'>{_t(e['title'])}</font> — {_t(e['detail'])}", S_BODY))
+        el.append(Paragraph(f"{mark}&nbsp;&nbsp;<font name='{F_MED}'>{_t(e['title'])}</font>. {_t(e['detail'])}", S_BODY))
         el.append(Spacer(1, 3))
     u = snapshot.get("usage") or {}
     pl = (snapshot.get("machine") or {}).get("plate") or {}
@@ -292,7 +292,7 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
     if mods.get("findings"):
         el.append(_section("Modificaciones detectadas"))
         for f in mods["findings"]:
-            el.append(Paragraph(f"<font color='#C63A31'>!</font>&nbsp;&nbsp;<font name='{F_MED}'>{_t(f['title'])}</font> — "
+            el.append(Paragraph(f"<font color='#C63A31'>!</font>&nbsp;&nbsp;<font name='{F_MED}'>{_t(f['title'])}</font>. "
                                 f"{_t(f['detail'])}", S_BODY))
 
     # Mediciones
@@ -394,7 +394,7 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
             [Paragraph(f"<font name='{F_SEMI}' color='{sc.hexval()}' size='6.6'>{_spaced(sev_txt)}</font>"
                        f"&nbsp;&nbsp;&nbsp;<font color='#8B9099' size='7'>{d['code']} · "
                        f"{kind_txt} · {_t(d['source_name'])}</font>", S_BODY)],
-            [Paragraph(f"<font name='{F_MED}' size='10.5'>{d_name}</font> — {d_fmi}", S_BODY)],
+            [Paragraph(f"<font name='{F_MED}' size='10.5'>{d_name}</font><br/><font color='#4C5159'>{d_fmi}</font>", S_BODY)],
         ]
         if d.get("warning"):
             rows.append([Paragraph(f"<font color='#C63A31' name='{F_MED}'>{d['warning']}</font>", S_BODY)])
@@ -418,9 +418,48 @@ def build_pdf(snapshot: dict, path: str | Path, lang: str = "es") -> Path:
                                 ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5), ("BACKGROUND", (0, 0), (-1, -1), PAPER2)]))
         el += [KeepTogether(tb), Spacer(1, 6)]
 
-    # Fotos y notas del taller (de la app)
+    # Revisión visual (de la app): vale la última marca de cada punto
     journal = snapshot.get("journal") or []
-    if journal:
+    rev: dict[str, dict] = {}
+    for j in sorted([j for j in journal if j.get("type") == "revision" and j.get("item")], key=lambda j: str(j.get("at", ""))):
+        rev[j["item"]] = j
+    if rev:
+        import base64
+        import io as _io
+        from reportlab.platypus import Image as RLImage
+        word = {"bien": "Bien", "regular": "Regular", "mal": "Mal"}
+        colr = {"bien": OK, "regular": WARN, "mal": DANGER}
+        order = {"mal": 0, "regular": 1, "bien": 2}
+        items = sorted(rev.values(), key=lambda j: order.get(j.get("estado"), 3))
+        el.append(_section("Revisión visual"))
+        n_bad = sum(1 for j in items if j.get("estado") == "mal")
+        n_reg = sum(1 for j in items if j.get("estado") == "regular")
+        el.append(Paragraph(_t(f"{len(items)} puntos revisados: {n_bad} mal, {n_reg} regular, "
+                               f"{len(items) - n_bad - n_reg} bien."), S_SMALL))
+        el.append(Spacer(1, 4))
+        rows = []
+        for j in items:
+            st = j.get("estado")
+            pic = ""
+            if j.get("image"):
+                try:
+                    pic = RLImage(_io.BytesIO(base64.b64decode(j["image"])))
+                    ratio = pic.imageHeight / max(1, pic.imageWidth)
+                    pic.drawWidth, pic.drawHeight = 34 * mm, 34 * mm * ratio
+                except Exception:  # noqa: BLE001
+                    pic = ""
+            rows.append([Paragraph(f"<font name='{F_MED}'>{_t(j['item'])}</font>"
+                                   + (f"<br/><font color='#4C5159'>{j.get('text')}</font>" if j.get("text") else ""), S_BODY),
+                         Paragraph(f"<font color='{colr.get(st, INK3).hexval()}' name='{F_SEMI}'>"
+                                   f"{_t(word.get(st, st or ''))}</font>", S_BODY), pic])
+        rt = Table(rows, colWidths=[110 * mm, 26 * mm, 40 * mm])
+        rt.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 4),
+                                ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+        el.append(rt)
+
+    # Fotos y notas del taller (de la app)
+    if [j for j in journal if j.get("type") in ("nota", "foto")]:
         import base64
         import io as _io
         from reportlab.platypus import Image as RLImage

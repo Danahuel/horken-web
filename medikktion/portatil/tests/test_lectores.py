@@ -56,3 +56,17 @@ def test_visit_pdf(tmp_path):
     assert snaps
     out = build_visit_pdf(snaps, tmp_path / "v.pdf", "Planta de prueba")
     assert out.stat().st_size > 2000
+
+
+def test_enchufes(tmp_path):
+    import base64
+    from medikktion import enchufes
+    enchufes.FOTOS = tmp_path
+    assert enchufes.info("Caterpillar", "MH3024")["tipo"] == "cat9"
+    assert enchufes.info("CAT", "")["tipo"] == "cat9"
+    assert enchufes.info("Vermeer", "HG4000")["tipo"] == "j1939"
+    assert enchufes.info("DAF", "LF 55")["tipo"] == "obd2"
+    assert enchufes.info("", "", "camion")["tipo"] == "obd2"
+    r = enchufes.save_photo("Sennebogen", "830", "data:image/jpeg;base64," + base64.b64encode(b"x" * 50).decode(),
+                            "debajo del asiento", "j1939")
+    assert r["confirmado"] and r["donde"] == "debajo del asiento" and r["foto"].endswith(".jpg")

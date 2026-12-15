@@ -7,6 +7,7 @@ import '../data/session.dart';
 import '../data/user.dart';
 import '../theme.dart';
 import '../widgets/instruments.dart';
+import '../widgets/inspection.dart';
 import '../widgets/journal.dart';
 import '../widgets/pump_test.dart';
 import '../widgets/recording.dart';
@@ -938,6 +939,8 @@ class _ReportTabState extends State<ReportTab> {
       Text('Documento PDF con el índice de estado, la integridad del horómetro, cada avería con su procedimiento, '
           'piezas y presupuesto, las unidades de control y las mediciones registradas.',
           style: tx(context, 13.5, color: p.text2, h: 1.55)),
+      const SectionLabel('Revisión visual'),
+      InspectionPanel(s: widget.s, repo: widget.repo),
       const SectionLabel('Fotos y notas del taller'),
       JournalPanel(s: widget.s, repo: widget.repo),
       const SectionLabel('Destinatarios'),

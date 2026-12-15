@@ -236,7 +236,7 @@ function renderIdle() {
         ${visits(book).map((v) => `<option>${esc(v)}</option>`).join("")}</select>` : ""}
       <input id="send-to" placeholder="Email del cliente">
       <select id="send-lang" style="width:70px"><option value="es">ES</option><option value="en">EN</option></select>
-      <button id="send-go">Enviar</button>
+      <button class="pump-go" id="send-go">Enviar</button>
     </div>
     <table class="book">
       <thead><tr><th></th><th>Fecha</th><th>Máquina</th><th>Nº de serie</th><th>Lugar</th><th>Averías</th><th>Índice</th><th>Horómetro</th><th></th><th></th></tr></thead>
@@ -645,3 +645,92 @@ function wirePump(s) {
   });
   on("#p-cancel", () => act("cancelar"));
 }
+
+// ─────────────────────────────────────────── enchufe de diagnosis
+function plugSvg(tipo, pines) {
+  const used = Object.fromEntries((pines || []).map(([k, v]) => [k, v]));
+  const mark = (k) => used[k] && !/no se usa/.test(used[k]);
+  if (tipo === "obd2") {
+    let cells = "";
+    for (let i = 1; i <= 16; i++) {
+      const row = i <= 8 ? 0 : 1, col = (i - 1) % 8;
+      const x = 38 + col * 30 + (row ? 15 : 0) - (row ? 15 : 0), y = 52 + row * 40;
+      const k = String(i);
+      const on = mark(k) || (i === 4 || i === 5);
+      cells += `<g><rect x="${x - 10}" y="${y - 10}" width="20" height="20" rx="3" class="${on ? "pin on" : "pin"}"/>
+        <text x="${x}" y="${y + 4}" class="pl">${i}</text></g>`;
+    }
+    return `<svg viewBox="0 0 300 130" class="plug-svg"><path d="M14 30 H286 L268 118 H32 Z" class="shell"/>${cells}</svg>`;
+  }
+  if (tipo === "cat14") {
+    let d = "";
+    for (let i = 0; i < 14; i++) {
+      const a = (i / (i < 10 ? 10 : 4)) * Math.PI * 2, r = i < 10 ? 52 : 22;
+      d += `<circle cx="${90 + Math.cos(a) * r}" cy="${90 + Math.sin(a) * r}" r="7" class="pin"/>`;
+    }
+    return `<svg viewBox="0 0 180 180" class="plug-svg"><circle cx="90" cy="90" r="78" class="shell"/>${d}</svg>`;
+  }
+  const pos = { E: [0, -50], D: [-40, -30], F: [40, -30], C: [-52, 8], A: [0, 0], G: [52, 8], B: [-36, 42], H: [36, 42], J: [0, 56] };
+  const d = Object.entries(pos).map(([k, [x, y]]) => `<g><circle cx="${90 + x}" cy="${86 + y}" r="13" class="${mark(k) ? "pin on" : "pin"}"/>
+    <text x="${90 + x}" y="${91 + y}" class="pl">${k}</text></g>`).join("");
+  return `<svg viewBox="0 0 180 180" class="plug-svg"><circle cx="90" cy="88" r="80" class="shell"/>${d}</svg>`;
+}
+
+async function openPlug() {
+  const f = $("#form");
+  const box = $("#plug-body");
+  $("#plug").hidden = false;
+  box.innerHTML = "<p>Buscando…</p>";
+  const r = await api("/api/enchufe", { marca: f.marca.value.trim(), modelo: f.modelo.value.trim(), clase: f.clase.value });
+  const who = [f.marca.value.trim(), f.modelo.value.trim()].filter(Boolean).join(" ");
+  box.innerHTML = `
+    <div class="plug-head"><span>${who ? esc(who) : "Máquina sin marca escrita"}</span>
+      <h2>${esc(r.nombre)}</h2>
+      <p>${r.confirmado ? "Confirmado con tu foto de este modelo." : who ? "Lo más probable para esta marca. Confírmalo con la foto la primera vez."
+        : "Escribe la marca y el modelo en «Datos de la placa» para afinar."}</p></div>
+    <div class="plug-cols">
+      <div>${r.foto ? `<img class="plug-photo" src="${esc(r.foto)}?t=${Date.now()}" alt="Foto del enchufe">` : plugSvg(r.tipo, r.pines)}
+        ${r.pines && r.pines.length ? `<table class="plug-pins"><tr><th>Pin</th><th>Qué es</th></tr>
+          ${r.pines.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("")}</table>
+          <p class="plug-small">Las letras o números vienen grabados junto a cada agujero del enchufe. Fíate de lo grabado.</p>` : ""}</div>
+      <div>
+        <h3>Dónde está</h3><p>${esc(r.donde)}</p>
+        <h3>Forma</h3><p>${esc(r.forma)}</p>
+        <h3>Cable que llevas</h3><p><b>${esc(r.cable)}</b></p>
+        <h3>Antes de enchufar el lector (1 minuto, con el medidor)</h3>
+        <ol class="plug-steps">
+          <li>Cable puesto en la máquina, <b>sin</b> el lector. Llave en ON.</li>
+          <li>Medidor en <b>voltios (V⎓)</b>. Punta negra en el tornillo <b>3</b> del enchufe DB9.</li>
+          <li>Punta roja en el tornillo <b>7</b>: debe marcar entre <b>1 y 4 V</b>. Igual en el tornillo <b>2</b>.</li>
+          <li>Si alguno marca <b>12 o 24 V</b>: <b>para</b>, el cable no es el de esta máquina.</li>
+          <li>Todo bien: conecta el lector y pulsa <b>Probar conexión</b>.</li>
+        </ol>
+        <p class="plug-small">Un cable que no entra suave no es el suyo: no lo fuerces. En una Caterpillar, solo el cable CAT.</p>
+      </div>
+    </div>
+    <div class="plug-save">
+      <h3>${r.foto ? "Cambiar la foto de este modelo" : "Guardar la foto del enchufe de este modelo"}</h3>
+      <p class="plug-small">La próxima vez que leas un ${who ? esc(who) : "modelo igual"} saldrá tu foto con la nota.</p>
+      <div class="row2"><input type="file" id="plug-file" accept="image/*">
+        <select id="plug-tipo">${Object.entries({ j1939: "J1939 9 pines", cat9: "Caterpillar 9 pines", cat14: "Caterpillar 14 pines", obd2: "OBD2 16 pines" })
+          .map(([k, v]) => `<option value="${k}"${k === r.tipo ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+      <input id="plug-nota" placeholder="Dónde está exactamente (p. ej. «debajo del asiento, tapa negra a la derecha»)" value="${esc(r.nota || "")}">
+      <button class="pump-go" id="plug-save">Guardar foto</button>
+    </div>
+    <details class="plug-others"><summary>Los otros enchufes</summary>
+      ${r.otros.map((o) => `<div class="plug-other">${plugSvg(o.tipo, [])}<div><b>${esc(o.nombre)}</b><p>${esc(o.forma)}</p><p>Cable: ${esc(o.cable)}</p></div></div>`).join("")}
+    </details>`;
+  $("#plug-save").onclick = async () => {
+    const file = $("#plug-file").files[0];
+    if (!file) return alert("Elige primero la foto.");
+    if (!who) return alert("Escribe la marca y el modelo en «Datos de la placa».");
+    const img = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(file); });
+    const res = await api("/api/enchufe/foto", { marca: f.marca.value.trim(), modelo: f.modelo.value.trim(), imagen: img,
+      nota: $("#plug-nota").value, tipo: $("#plug-tipo").value });
+    if (!res.ok) return alert(res.error || "No se pudo guardar.");
+    openPlug();
+  };
+}
+$("#btn-plug").onclick = openPlug;
+$("#plug-x").onclick = () => ($("#plug").hidden = true);
+$("#plug").onclick = (e) => { if (e.target.id === "plug") $("#plug").hidden = true; };

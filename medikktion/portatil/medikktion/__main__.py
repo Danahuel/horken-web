@@ -313,6 +313,11 @@ def run(bus: can.BusABC | None, cfg: dict, args, sim=None, car=None, j1587_api=N
         print(f"Grabación guardada: {path} ({rec.frames} tramas, {rec.status()['mb']} MB)")
     snap = {**meta, **state.snapshot(), "recording": rec.status()}
     uploaded = sink.close(snap)
+    if hasattr(sink, "journal"):     # fotos, notas y revisión visual de la app: van al PDF y al libro de lecturas
+        try:
+            snap["journal"] = sink.journal()
+        except Exception:  # noqa: BLE001
+            pass
     if resilient and not uploaded:
         print("Sin conexión al terminar: la sesión queda guardada en el portátil y se subirá sola la próxima vez "
               "que abras el programa (o ahora con: python -m medikktion subir-pendientes).")

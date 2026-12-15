@@ -47,6 +47,7 @@
           <select name="lector" id="f-lector"></select>
           <p class="hint" id="no-lector" hidden>No hay ningún lector enchufado. Enchufa el WeAct (o tu lector) al USB
             y espera unos segundos: aparecerá aquí solo. Para probar sin máquina, usa la pestaña <b>PRUEBA</b>.</p>
+          <button type="button" class="ghost probe-btn" id="btn-plug">¿Dónde está el enchufe y qué cable?</button>
           <div id="simple-opts" hidden>
             <label><span class="n">02</span> Velocidad</label>
             <div class="seg" data-name="bitrate">
@@ -172,6 +173,13 @@
     <div class="tape-head"><span class="plate">Registro</span><span id="status-line" class="mono-num"></span></div>
     <ol id="log"></ol>
   </footer>
+
+  <div class="modal" id="plug" hidden>
+    <div class="modal-box">
+      <button class="ghost modal-x" id="plug-x">Cerrar</button>
+      <div id="plug-body"></div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

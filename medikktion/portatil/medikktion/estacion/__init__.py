@@ -28,7 +28,7 @@ from pathlib import Path
 import can
 
 from .. import __main__ as cli
-from .. import analysis, hidraulica, lectores, simulator
+from .. import analysis, enchufes, hidraulica, lectores, simulator
 
 log = logging.getLogger("medikktion.estacion")
 STATIC = Path(__file__).parent / "static"
@@ -73,6 +73,7 @@ class Controller:
         self.error: str | None = None
         self.last_result: dict | None = None
         self.last_seen = time.time()  # última vez que la ventana preguntó
+        enchufes.FOTOS = folder / "enchufes"   # fotos de enchufes: datos del usuario, junto a las lecturas
         self.probes: dict[str, int] = {}  # velocidad encontrada por la prueba de conexión, por lector
         self.probe_busy = False
 
@@ -499,6 +500,8 @@ def make_handler(ctl: Controller):
             if path == "/api/estado":
                 ctl.last_seen = time.time()
                 return self._json(ctl.state())
+            if path.startswith("/enchufes/"):
+                return self._file(enchufes.FOTOS / Path(path).name, "image/jpeg")
             if path.startswith("/fonts/"):
                 return self._file(FONTS / Path(path).name, "font/ttf")
             name = "index.html" if path in ("/", "") else Path(path).name
@@ -525,6 +528,10 @@ def make_handler(ctl: Controller):
                 "/api/abrir": lambda: ctl.open_path(p.get("que", "sesiones"), p.get("nombre", "")),
                 "/api/borrar": lambda: ctl.delete(p.get("ids") or []),
                 "/api/probar": lambda: ctl.probe(p),
+                "/api/enchufe": lambda: {"ok": True, **enchufes.info(p.get("marca", ""), p.get("modelo", ""),
+                                                                     p.get("clase", ""))},
+                "/api/enchufe/foto": lambda: {"ok": True, **enchufes.save_photo(
+                    p.get("marca", ""), p.get("modelo", ""), p.get("imagen", ""), p.get("nota", ""), p.get("tipo", ""))},
                 "/api/enviar": lambda: ctl.send_saved(p.get("ids") or [], p.get("destinatarios") or [],
                                                       p.get("idioma") or "es"),
             }
