@@ -1,14 +1,9 @@
 name: Medikktion
 
-# En cada cambio:
+# Solo a mano (pestaña "Actions" → Medikktion → "Run workflow"):
 #  1. pruebas del programa del portátil (Linux y Windows)
 #  2. compilación de la app Android (APK descargable en la pestaña "Actions")
 on:
-  push:
-    paths:
-      - "portatil/**"
-      - "app/**"
-      - ".github/workflows/medikktion.yml"
   workflow_dispatch:
 
 jobs:
