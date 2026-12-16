@@ -22,6 +22,8 @@ const _base = [
   'Radiadores y enfriadores limpios',
   'Filtro de aire y admisión',
   'Cabina, cristales y asiento',
+  'Aire acondicionado',
+  'Calefacción',
   'Luces, bocina y avisos',
   'Aspecto del aceite (motor e hidráulico)',
 ];
@@ -68,6 +70,15 @@ const _help = {
     'Puesto del operario.',
     'Cristales, puerta, asiento, cinturón y mandos.',
     'Cristales rotos, asiento roto, mandos flojos o pantallas con avisos encendidos.'),
+  'Aire acondicionado': (
+    'El aire frío de la cabina. Repararlo (gas, compresor) puede costar de unos cientos a más de mil euros.',
+    'Motor en marcha, aire al máximo y ventilador al máximo. A los 5 minutos pon un termómetro en la rejilla. '
+        'Al encenderlo se oye un «clac» en el motor: es el compresor enganchando.',
+    'Sale a más de 10 °C, no se oye el compresor, huele raro o gotea agua dentro de la cabina.'),
+  'Calefacción': (
+    'El aire caliente de la cabina. Usa el agua caliente del motor.',
+    'Con el motor ya caliente, calefacción al máximo y ventilador al máximo. Toca el aire de la rejilla.',
+    'Sale tibio o frío (grifo de calefacción, radiador interior o termostato), huele a anticongelante o se empañan los cristales.'),
   'Luces, bocina y avisos': (
     'Todo lo que avisa o alumbra.',
     'Encender luces de trabajo, rotativo, bocina y alarma de marcha atrás.',
@@ -136,6 +147,8 @@ const _searchWords = {
   'Radiadores y enfriadores limpios': 'radiator cooler',
   'Filtro de aire y admisión': 'air filter',
   'Cabina, cristales y asiento': 'cab interior',
+  'Aire acondicionado': 'air conditioning cab',
+  'Calefacción': 'cab heater',
   'Luces, bocina y avisos': 'work lights',
   'Aspecto del aceite (motor e hidráulico)': 'hydraulic oil sight glass',
   'Martillos, cuchillas o dientes': 'hammers teeth',
